@@ -2,6 +2,142 @@
 
 Final hardware: **ESP32-S3-Zero**, 4 MiB flash / 2 MiB PSRAM, GC9A01 on SCK1/MOSI2/DC3/CS4/RST5; native USB Serial/JTAG **COM8**. This log records S3 implementation and validation only.
 
+The standalone display spike has been removed from the current tree. Its paths and commands below are historical; use the root ESP-IDF project and root dependency lock for current builds.
+
+## 2026-12-03: Filament runout badge and review fixes
+
+- A yellow 15 x 24 runout badge (from the owner's `runout.svg`) appears at the bottom of the Paused, Printing-progress and idle Temperatures screens. It shows while `materialDetector1 == 1` on a connected K1-family printer.
+- The BOOT button debounce no longer stops working after the 49.7-day `millis()` wrap.
+- During Wi-Fi fallback, Arduino auto-reconnect is off. The 30-second retry is skipped while a phone is on the setup AP, so the setup page stays connected.
+- The printer client reads up to 8 KiB per 10 ms pass instead of 768 bytes. The JSON field filter is built once.
+- `/api/status` reports `stack_free` (bytes never used) for `knomi_net`, `knomi_ui` and `knomi_printer`, for the soak test.
+- The UI and printer tasks wait for settings without the earlier five-second limit.
+- Firmware build and all eight native tests passed; app `0x1de7a0`. Not flashed; badge placement, button wrap and AP behavior are not checked on hardware.
+
+## Optional display diagnostics
+
+- Configure the firmware build with `-DKNOMI_HEAP_OVERLAY=ON` to show internal free heap and FPS at the bottom of the LCD after the splash. The option defaults to `OFF` and requires no settings change.
+- FPS counts LVGL refresh passes that rendered pixels, including updates to the overlay itself. It is not the LCD panel's scan rate. Leave the overlay off when measuring baseline heap or display performance.
+
+## Application logging
+
+- `-DKNOMI_LOG_LEVEL=WARN` suppresses application info logs such as the periodic heap and uptime line. Supported values are `DEFAULT`, `NONE`, `ERROR`, `WARN`, `INFO`, `DEBUG`, and `VERBOSE`. `DEFAULT` inherits ESP-IDF's behavior; the SDK's runtime log level can still further restrict output. SDK and third-party components keep their own settings.
+- Application logs report state, numeric diagnostics, and validation field names, not Wi-Fi passwords or raw printer payloads.
+
+## Wi-Fi countdown and watchdog
+
+- After a five-second BOOT hold, the LCD shows the green (open) or blue (exit) Wi-Fi setup instruction above a red 15-second factory-reset countdown. Releasing before 20 seconds total toggles manual setup without clearing settings. At 20 seconds the erase prompt appears; releasing then clears only KNOMI settings and reboots into setup after a successful erase. An erase failure is shown without rebooting.
+- The UI and network tasks subscribe to the existing five-second ESP-IDF task watchdog after startup and feed it after each completed iteration. The current configuration reports timeouts without forcing a reboot. Info and `/api/status` show the last reset reason.
+- Firmware build and all eight native tests passed. App `0x1eec00` was flashed with hash verification on COM8 and read-only printer telemetry returned. Physical countdown colors and watchdog timeout injection were not checked.
+
+## Printer error screen
+
+- The fault screen shows a red ring and warning symbol with the printer error code, key, and scrolling model name. Local acknowledgement is not needed; the unused model flag was removed. Fault precedence and clearing rules are unchanged.
+- The native printer-model replay passed. The `0x1d40f0` app was flashed on COM8 with hash verification; KNOMI rejoined Wi-Fi and received idle printer telemetry with zero JSON errors. The LCD was not checked during a live fault.
+
+## Stopped-print summary
+
+- The stopped view uses a gray ring and stop marker, with filename, elapsed time, and the known percentage. When the stop report resets progress to zero, the summary retains the last percentage observed for the same job. Last print still shows the result after timeout.
+- Native checks covered cancellation progress retention, missing progress, job isolation, and recorded replay. The `0x1d4040` app was flashed on COM8 with hash verification; Wi-Fi and idle printer telemetry reconnected with zero JSON errors. The LCD was not checked during a live cancellation.
+
+## Completed-print sequence
+
+- A newly observed completion shows the green checkmark for 1.8 seconds and the celebration for 7.2 seconds, then the existing result summary. The saved timeout still runs from the original result, and stopped jobs bypass the animations. Manual replay remains pending.
+- The native printer-model test passed completion timing, timeout, and recorded replay checks. The `0x1d3c70` app was flashed on COM8 with hash verification; Wi-Fi and printer telemetry reconnected with zero JSON errors. Physical LCD playback has not yet been observed.
+
+## Calibration animations
+
+- Self-test uses a green magnifier for foreign object detection, Homing for step 2, the heater graphics while nozzle cleaning is heating, Probing for step 4, and QGLing for step 5 (Bed leveling, only when reported). Non-cleaning steps keep their artwork visible and show temperatures as text. Standalone calibration and print preparation retain their existing heater behavior.
+- Input shaping uses a dedicated 1.2-second loop derived from the first probing frame: the head moves 29 pixels in either direction at a fixed height while the bed stays still. `python tools/make_input_shaping.py` regenerates the embedded asset and checks decoded playback.
+- All eight native tests passed. The `0x1bd5d0` application was flashed app-only on COM8 with hash verification; Wi-Fi and the printer reconnected with zero JSON errors. LCD playback during calibration has not been observed on hardware.
+
+## Heater fill and panel colors
+
+- Nozzle and bed warm-up views draw gray above the fill boundary and red below it, with both images at the same origin. The firmware build swaps the retained RGB565 color bytes for the panel without changing alpha or the original assets. Manual warm-up outside a print uses the same rendering.
+- Host LVGL snapshots checked both graphics at 0%, 25%, 50%, and 100%, including decreasing fill. The generated color and alpha bytes were checked against all four originals, and all eight native tests passed.
+- The `0x18deb0` application was flashed app-only on COM8 with hash verification. Wi-Fi and the printer reconnected with zero JSON errors. The printer remained idle, so the colors and fill still need visual confirmation on the physical LCD during warm-up.
+
+## 2026-12-01: Reference heater artwork
+
+- Processing and self-test now show the selected nozzle or bed with the original gray base and bottom-up red fill. Actual and target readings are separate, and the operation or self-test step stays visible. The view uses the existing first-target-reach and nozzle-priority rules and remains read-only.
+- Native checks cover heater selection and empty, zero, negative, partial and overshoot ratios. The `0x18dd10` app built with 60% partition headroom and was flashed app-only on COM8 with hash verification. The board rejoined Wi-Fi and the printer with zero JSON errors. The printer was not heating during the check; panel colors, fill and combined layout remain unverified on-device.
+
+## 2026-12-01: Result timeout and LCD text fit
+
+- The result screen now uses `result_min` and returns to idle even when the printer keeps reporting `COMPLETED`. The default is two minutes. Idle rotates through the Creality logo, the last observed print summary, and temperatures; the summary is kept in RAM and retains elapsed time if the printer resets its timer.
+- Long print filenames and printer model names scroll where shown. The nozzle temperature row uses a smaller font and more space for actual and target values.
+- All eight native tests passed. The `0x164960` app-only COM8 flash verified its hash. The board rejoined Wi-Fi and the live printer, and only its saved result timeout changed from ten to two minutes. Physical LCD fit and rotation remain to be confirmed after this update.
+
+## 2026-12-01: First live printer telemetry screens
+
+- The saved printer address was already corrected. The board reported a live K1 Max link and `IDLE` before development started; no settings were changed.
+- Added the initial read-only telemetry views: rotating Creality and standby animations and idle temperatures, progress and time, job details, processing/self-test, results, and errors. The Wi-Fi and printer connection screens remain the fallback when telemetry is unavailable. The UI task updates labels in place and never sends printer commands.
+- The `0x16b580` image built with 63% app partition headroom and was flashed app-only on COM8 with hash verification. During the idle rotation, serial uptime advanced from 10 to 30 seconds with no observed faults. At 33 seconds the board reported `STA_CONNECTED`, printer `IDLE`, 16 messages, and zero JSON errors.
+- Visual verification on the round LCD, active-job testing, reference heater artwork/layouts, result timing/animations, and the Info screen remain pending.
+
+## 2026-11-30: Read-only printer telemetry and display transition foundation
+
+- Ported the telemetry model and state derivation to C++. All 14 reviewed captures match exactly without modifying baselines. Added native checks for coercion, late chamber discovery, error acknowledgement and precedence, stale telemetry, the display's 700 ms transition guard, and incremental WebSocket framing through a 79,463-byte message.
+- Added the separate ESP32 client task with a 4 KB message limit, 8 KiB filtered JSON arena, upgrade validation, streaming oversized discard, heartbeat replies, a read-only silence probe, and reconnect backoff. The status API reports link/state, counters, largest frame, skipped key, and connection failures. The client only dials private or link-local IPv4 destinations.
+- The fake printer passed a localhost WebSocket smoke test that included heartbeat, fragmented synthetic 100 KB data, both captured 79,463-byte lists, and the readiness transition. This was host-only; transport faults have not yet been replayed against the board.
+- A temporary app-only COM8 flash used the documented `192.168.0.55:9999` address in RAM and verified an ESP32 WebSocket link, `IDLE`, 10 messages, and zero JSON errors at 41 seconds uptime. Removed the override and verified the final `0x14bf40` app-only flash (67% app headroom). The final image rejoined Wi-Fi and correctly rejected the unchanged saved `192.169.0.55` address as non-local. No NVS settings were modified.
+- Added the printer starting/retry display and wired the transition guard into page selection, retaining the QR configuration page for an unset or rejected address. Physical retry-page rendering, result expiry on connect, and production telemetry pages S5-S12 are still pending.
+
+## 2026-11-30: Reboot persistence and Phase 3.5 network screens
+
+- After the owner rebooted the board, the LAN API reported `STA_CONNECTED` at 30 seconds of uptime. The hostname still resolved and the configured Wi-Fi and password-present flags remained set. This verifies saved Wi-Fi settings across that reboot; no credentials were printed or changed during the check.
+- Replaced the post-splash diagnostic screen with S1-S4a: alternating setup animation and Wi-Fi QR, connecting spinner, reconnecting timer, and a LAN configuration URL/QR. The UI task alone owns LVGL; the Wi-Fi task publishes a synchronized snapshot of active radio state and display fields. The optional setup AP password is shown only on the physical display, not added to HTTP responses.
+- The ESP32-S3 build passed at `0x1401c0` bytes with 68% app partition headroom. All six existing native tests passed during development. The app-only COM8 flash verified its hash and preserved NVS. At 10 seconds uptime the LAN API reported `STA_CONNECTED` and retained Wi-Fi settings; serial uptime advanced from 20 to 25 seconds without observed faults.
+- The follow-up `0x1401b0` app-only flash verified its hash and rejoined Wi-Fi. It separates the scrolling footer from the black-and-white QR code and uses green text. The owner confirmed the corrected layout on the physical display. QR scan success and the remaining network screen transitions have not been confirmed.
+
+## 2026-11-30: Captive portal host fix
+
+- The IPv6 HTTP listener can report an IPv4 client socket's local endpoint as an IPv4-mapped IPv6 address. The portal now normalizes that address before classifying AP traffic and checking the Host header. Host and Origin policy is unchanged.
+- Flashed only the `0x130590`-byte application on COM8 and verified its hash; NVS was untouched. From the setup AP, verified the setup HTML and config GET, HTTP 302 redirects to `http://192.168.4.1/` for the Android, Apple and Windows probe paths, and HTTP 403 for a config POST with an unrelated Host. No settings were changed. Automatic popup behavior on the phone still needs a retest.
+- The owner confirmed the captive popup opened and phone setup completed. Passive COM8 monitoring showed increasing uptime. The LAN setup page and both read-only APIs responded over mDNS; status reported `STA_CONNECTED` and config reported revision 2 with a Wi-Fi password set. The setup AP URL no longer responded after the transition. No settings changes or reboot were performed during verification; persistence after reboot and NTP sync were not rechecked.
+
+## 2026-11-30: Portal flashed for phone setup
+
+- The first portal image reset in `httpd_start()` because its socket opened before lwIP initialized. The decoded COM8 backtrace confirmed the invalid-mailbox assertion. The portal now calls Arduino `Network.begin()` before starting HTTP.
+- Rebuilt and flashed the `0x130550`-byte image (69% app-partition headroom). All three flash hashes verified; no full erase, and the NVS region was not overwritten.
+- Post-fix serial boot shows `AP_SETUP`, HTTP on port 80, DHCP and captive DNS at `192.168.4.1`, a passing PSRAM memory test, and uptime through 10 seconds without a crash. Logs: `build/esp32s3-556/com8-portal-boot.log` (failure) and `build/esp32s3-556/com8-portal-boot-fixed.log` (fixed).
+- COM8 released. Owner will use `KNOMI-3D9C` and `http://192.168.4.1/` to enter credentials on their phone. No settings were submitted during flashing or serial checks; phone setup and STA connection remain unverified.
+
+## 2026-11-30: Phase 3.3/3.4 setup portal
+
+- Added the vanilla browser UI and deterministic gzip build (3,608 bytes). Serves on port 80 using built-in `esp_http_server`; no new registry dependency. Captive redirects are AP-only and STA advertises `_http._tcp`. Wi-Fi scan runs asynchronously on the network owner with up to 16 results cached for 30 seconds.
+- Config GET is secret-free. JSON patches require the current revision, distinguish omitted passwords from explicit clears, and report success only after NVS commit. Radio changes are deferred briefly to give the HTTP response time to arrive. Restart and confirmed factory reset are POST-only; reset clears only the KNOMI namespace. Host/origin checks and JSON-only POSTs restrict cross-site browser requests, but the portal itself is unauthenticated HTTP.
+- ESP-IDF 5.5.6 compile/link/partition gate passed (`0x1304f0` bytes; **69% free**). Six native CTest targets pass. Mocked Playwright checks at 390 and 1,000 px validate scan selection, omission and clearing of passwords, revision submission, and control widths.
+- This portal image has not been flashed. On-device HTTP routes, captive discovery, NVS save/reboot, STA connect and scanning remain hardware checks. Printer client and network screens are not implemented here.
+
+## 2026-11-30: Phase 3.2 COM8 hardware check
+
+- Flashed the `0x11fad0`-byte ESP-IDF 5.5.6 image on COM8. Bootloader, application and partition-table hashes verified. No full-chip erase; NVS at `0x9000` was outside the written regions.
+- USB reset boot confirms 4 MiB flash, 2 MiB PSRAM with a passing memory test, and GC9A01 HAL initialization. Missing settings selected `AP_SETUP`. Serial reports DHCP and captive DNS ready at `192.168.4.1`; uptime advanced without panic or watchdog indications in the captures. The boot log is saved in `build/esp32s3-556/com8-phase32-boot.log`.
+- Owner and host both observed the open `KNOMI-3D9C` AP. The Windows Wi-Fi adapter joined and leased `192.168.4.2/24` with gateway and DNS `192.168.4.1`; its neighbor entry matched the ESP32 AP MAC. The temporary WLAN profile was removed after testing and COM8 was released.
+- Captive DNS client verification is inconclusive on this PC: some lookups returned the AP address, but direct DNS probes also returned public recursive answers that the firmware cannot generate. Retest from a separate client. STA recovery, mDNS, NTP sync and visible screen acceptance are not established by this check. HTTP captive portal and credential entry are not part of this image.
+
+## 2026-11-30: Phase 3.2 Wi-Fi and SDK update
+
+- Owner approved **ESP-IDF 5.5.6** for the root firmware. Updated the manifest and regenerated its registry lock. The old build cache and historical display-spike results remain separate.
+- Core-0 Wi-Fi consumes committed settings with Arduino credential persistence disabled. Unconfigured boot starts a setup AP; a configured device starts it alongside STA after 20 seconds of initial failure or five minutes after loss. Fallback requests an explicit STA retry every 30 seconds when offline and keeps the AP up for 60 uninterrupted seconds of STA recovery. It does not change saved settings or interrupt the UI task.
+- The AP offers `192.168.4.1` as DNS via DHCP. The bounded DNS responder listens only on that interface. STA starts mDNS hostname resolution and NTP using the configured timezone; the clock is valid once its epoch exceeds 2025-01-01. HTTP service advertisement, captive redirects and on-demand scanning remain tied to the pending portal. No settings web endpoint or printer client is active.
+- **5/5 native tests and 16/16 Python model regressions pass**. The full ESP32-S3 build passes compile, link and partition checks: application `0x11fad0` bytes with **71% factory-partition headroom**. No hardware flashed; AP/STA coexistence, recovery timing, mDNS/DHCP/NTP and on-device heap remain unverified.
+
+## 2026-11-10: Phase 3.1 settings foundation
+
+- Added fixed-size non-secret `Values`, private `Config` password fields and secret-free public snapshots. MAC-derived defaults preserve unconfigured Wi-Fi/printer values and default rotation0/page6/result10/TZ UTC0. Shared checks enforce bounds/NUL termination, control-character rejection, DNS/strict IPv4, password rules, numeric ranges and POSIX timezone syntax.
+- Added ArduinoJson **7.4.3** to the root manifest/registry lock. Persist logical fields as one schema1 JSON string at NVS **`knomi/config`**, bounded by a 1,536-byte buffer. Not a raw struct or a series of per-key updates. Decode requires complete known fields/types, valid schema/ranges, no embedded NUL or trailing garbage; rejected load does not partially mutate live values. Missing/bad/future records leave defaults without erasing/re-saving them.
+- Pure store logic increments/publishes revisions only after backend success, checks stale revisions, distinguishes omitted passwords from explicit replacement/clearing and clears only this namespace on explicit reset. Public snapshots never contain password arrays. Persistence contains plaintext credentials and is not an HTTP serializer; no actual secret values are logged or requested from the owner.
+- Added a 6KiB core0 settings-owner task and a four-entry owning FreeRTOS change queue, short snapshot mutex/readiness event. NVS I/O runs only on the owner and outside the snapshot lock. The 8KiB core1 UI waits for loading, initializes saved rotation and checks committed snapshot revisions every 100ms, calling LVGL/HAL itself. Existing splash/RGB/uptime remains. No Wi-Fi, web portal, printer connection or button/config endpoint added yet.
+- `submit` reports queue acceptance, not persistence acknowledgement; failed/conflicting owner outcomes are logged with static status/field names. Future portal needs completion reporting before claiming a durable save. Revisions are per boot. Actual NVS reboot/write/fault/power-loss behavior and queue saturation on-device are not yet tested.
+- Native CMake/CTest: **3/3 targets pass** (rotation, settings codec/validation **624 checks**, injected store backend). Coverage includes boundaries, structured roundtrip, malformed/types/schema/NUL/trailing-data rejection, preservation of prior state/passwords, optimistic conflicts, failed writes/reset and simulated reload/fallback. One initial timezone test mistook a legal DST abbreviation for garbage; corrected the expectation without weakening validation.
+- ESP32 component and full IDF build pass, new image **507,984 bytes (`0x7c050`) / 87% app-partition headroom**. Editor diagnostics clear. No new flash/erase performed; the owner-accepted Phase 2 image remains the latest visible hardware result. Phase 3.2 Wi-Fi and later portal/model/UI work remain pending.
+
+## 2026-11-10: Owner accepts the Phase 2 splash transition
+
+Owner reports: **"Flashed and validated, splash screen then RGB uptime all good."** This accepts the default-orientation Phase 2 image's visible splash-to-diagnostic transition and uptime. It does not establish exact stopwatch timing, alternate rotations, repeated cold boots or networking. Proceeding with the Phase 3 settings foundation; the validated display path remains unchanged.
+
 ## 2026-11-10: Phase 2 splash, configuration and rotation checkpoint
 
 - Continued after owner accepted the Phase 1 RGB/uptime image. No new flash/erase/monitor was performed. The accepted default MADCTL0x48, panel initialization bytes, fixed pins, 40MHz SPI and internal DMA/PSRAM policies remain unchanged.

@@ -45,15 +45,11 @@ All four use **4 bpp**, uncompressed grayscale bitmaps and normal kerning. U+00B
 
 Keep LVGL Montserrat 16 for `LV_SYMBOL_*` icons. The unused legacy 16/20/32 px Inter sources have been removed from the application and preserved in the visual-reference archive. Existing public symbols of the four regenerated fonts are unchanged. Generated sources include `lvgl.h` directly rather than the legacy generated UI header.
 
-## GIF Sources
+## Artwork Sources
 
-The selected GIF files in `docs/screens/gif/` match the embedded arrays in `src/ui/assets/gif/` byte-for-byte. Phase 1 moved their C files without changing payloads or symbols. After deliberately editing a source GIF, regenerate its C array with:
+Edit the GIFs and PNGs under `src/ui/assets`, then rebuild. CMake generates the LVGL data in the build directory for both firmware and native previews. GIFs retain their compressed bytes; preserve their infinite-loop NETSCAPE extension. The Wi-Fi GIF still exports `gif_welcome`. Run `python tools/make_input_shaping.py` to regenerate the Input Shaping GIF from the probing GIF.
 
-```powershell
-python tools/bin2c.py docs/screens/gif/creality.gif src/ui/assets/gif/gif_creality.c gif_creality
-```
-
-Use the same pattern for `standby_green`, `homing_green`, `probing_green`, `qgling_green`, `heated_green`, `print_green`, `print_ok` and `printed_green`. Preserve the infinite-loop NETSCAPE extension; do not strip it as incidental metadata. **Wi-Fi exception:** `src/ui/assets/gif/gif_wifi.c` exports the legacy public descriptor **`gif_welcome`** with array `gif_welcome_map`; preserve those names by running `python tools/bin2c.py docs/screens/gif/wifi.gif src/ui/assets/gif/gif_wifi.c gif_welcome`. The filename is not the descriptor symbol.
+Telemetry PNGs supply the alpha channel for runtime tinting. Heater PNGs are converted to RGB565 plus alpha, with swapped RGB565 on the ESP32 and unswapped RGB565 for the host preview. The files under `docs/screens` remain visual references, not build inputs.
 
 ## Verification
 
@@ -62,8 +58,8 @@ python tools/check_assets.py
 python tools/check_assets.py --compile
 ```
 
-The first command checks source/C byte equality, descriptors, GIF dimensions/frame counts/durations, complete Pillow frame decoding, infinite looping, budgets, source-font hash, 4-bpp settings and exact generated glyph coverage. It prints each asset's measured values.
+The first command checks GIF dimensions, frame counts, durations, decoding, looping, and budgets, as well as the source-font hash, 4-bpp settings, and generated glyph coverage. It prints each asset's measured values.
 
-The second now syntax-compiles **20 C assets**: 10 GIFs, 4 fonts, 2 icons and 4 large heater images. By default it uses `build/esp32s3/compile_commands.json`, taking the LVGL font C entry's compiler/includes/defines and substituting each relocated asset path. Build/configure the root IDF project first. An explicit `--build-dir spikes/display/build/s3` still supports the historical spike's `gif_creality.c` entry. This check creates no firmware/object files and does not overwrite build objects. The display-only root image does not yet link these UI assets.
+The second syntax-checks **12 C sources**: 6 GIFs, 4 fonts, one generated telemetry source, and one generated heater source. The active GIF payload is 314,807 bytes (307.43 KiB). By default it uses `build/esp32s3/compile_commands.json`; pass `--build-dir <path>` for a different build directory. Build the root IDF project first so the generated C sources exist. This check creates no firmware/object files and does not overwrite build objects.
 
 2026-11-09 results: **14/14 C assets compile-check successfully** against ESP-IDF 5.5.5 / LVGL 8.4.0. GIF payload total **458,197 bytes (447.46 KiB)**, below the **470 KiB** limit. Maximum estimated decoder canvas/frame allocation **90,000 bytes**, at the planned limit; the estimate does not include the transient LZW table or other LVGL/network allocations. The separate S3 network-loaded PSRAM margin was measured in Phase 0.3. Target UI integration, all-asset device playback and the 24-hour soak remain later checks, not results of this offline asset gate.

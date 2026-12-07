@@ -16,8 +16,8 @@ from bin2c import gif_info
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "src/ui/assets"
 GIF_NAMES = (
-    "creality", "standby_green", "wifi", "homing_green", "probing_green",
-    "qgling_green", "heated_green", "print_green", "print_ok", "printed_green",
+    "creality", "wifi", "homing_green", "probing_green", "qgling_green",
+    "input_shaping_green",
 )
 FONT_SIZES = (14, 18, 24, 48)
 FONT_SHA256 = "78a843fade9d4612a5567302fb595b56976eb5fcebf4fea5a5912d638bafcde3"
@@ -35,24 +35,8 @@ def check_gifs():
     maximum_canvas = 0
     for name in GIF_NAMES:
         symbol = f"gif_{name}"
-        source = (ASSETS / "gif" / f"{symbol}.c").read_text(encoding="utf-8")
-        array = re.search(
-            r"uint8_t\s+" + re.escape(field(source, "data")) + r"\[\]\s*=\s*\{(.*?)\};",
-            source, re.DOTALL,
-        )
-        if array is None:
-            raise ValueError(f"{symbol}: missing byte array")
-        data = bytes(int(value, 16) for value in re.findall(r"0x([0-9a-fA-F]{2})", array.group(1)))
-        original = (ROOT / "docs/screens/gif" / f"{name}.gif").read_bytes()
-        if data != original:
-            raise ValueError(f"{symbol}: C array differs from the source GIF")
+        data = (ASSETS / "gif" / f"{name}.gif").read_bytes()
         width, height, frames, duration = gif_info(data)
-        if (int(field(source, "header.w")), int(field(source, "header.h"))) != (width, height):
-            raise ValueError(f"{symbol}: descriptor dimensions differ from GIF")
-        if int(field(source, "data_size")) != len(data):
-            raise ValueError(f"{symbol}: descriptor byte count differs from GIF")
-        if field(source, "header.cf") != "LV_IMG_CF_RAW_CHROMA_KEYED":
-            raise ValueError(f"{symbol}: unexpected LVGL color format")
         with Image.open(io.BytesIO(data)) as image:
             if image.info.get("loop") != 0:
                 raise ValueError(f"{symbol}: missing infinite-loop extension")
@@ -142,10 +126,13 @@ def compile_assets(build_dir):
     if entry is None:
         entry = next(item for item in entries
                      if item["file"].replace("\\", "/").endswith("/src/font/lv_font.c"))
-    sources = [ASSETS / "gif" / f"gif_{name}.c" for name in GIF_NAMES]
+    generated = [f"gif_{name}.c" for name in GIF_NAMES] + ["telemetry_icons.c", "heater_art.c"]
+    by_name = {Path(item["file"]).name: item for item in entries}
+    missing = [name for name in generated if name not in by_name]
+    if missing:
+        raise ValueError(f"Build the current firmware first; missing compile entries: {', '.join(missing)}")
+    sources = [Path(by_name[name]["file"]) for name in generated]
     sources += [ASSETS / "fonts" / f"ui_font_InterSemiBold{size}.c" for size in FONT_SIZES]
-    sources += sorted((ASSETS / "icons").glob("*.c"))
-    sources += sorted((ASSETS / "images").glob("*.c"))
     for source in sources:
         command = re.sub(r' -(?:o|MF|MT) (?:"[^"]*"|\S+)', "", entry["command"])
         command = re.sub(r" -M(?:M)?D\b", "", command)

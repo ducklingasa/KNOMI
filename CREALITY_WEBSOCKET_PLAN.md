@@ -1,6 +1,6 @@
 # KNOMI → Creality K-series WebSocket display: rework plan
 
-Status: **Phase 1 RGB/uptime owner-validated; Phase 2 splash/configuration/rotation code builds (467,616 bytes), new hardware checks pending** · Last update: 2026-11-10
+Status: **Phase 3.3/3.4 portal builds on ESP-IDF 5.5.6; Phase 3.2 setup AP and DHCP checked on COM8; portal hardware validation pending** · Last update: 2026-11-30
 
 Related documents:
 
@@ -39,19 +39,19 @@ Related documents:
 
 | Topic | Decision |
 |---|---|
-| Printer models | **K1, K1C, K1 Max, K2 / K2 Pro / K2 Plus**. All of them report a chamber temperature (`boxTemp`). |
+| Printer models | K1, K1C, and K1 Max are the K1-family targets. K2 / K2 Pro / K2 Plus remain future validation targets; `2.0.0-creality` does not claim K2 support. |
 | Firmware update | **USB only.** No OTA: drop the OTA library, upload script, and second app slot. |
 | Visual style | **Mixed:** KNOMI GIF animations for setup, idle, processing, self-test, and completed; data screens for printing and temperatures |
 | Original-screen preservation (2026-11-10) | **All adaptable read-only screens** guide the hand-written UI. Closely preserve KNOMI geometry, large numerals, icons, ring framing and typography; add extra Creality information on rotating pages. Retain the original gray/red nozzle/bed heating fills unchanged; only decorative/theme/progress accents become green. **No new hot/cooldown thresholds or warnings.** Replace printing X/Y/Z sensor content with **remaining and elapsed time**. Source measurements, v1 runtime differences, assets and required render comparisons are in `docs/SCREENS.md`; generated screens are not deleted until that preservation gate is met. |
 | GIF assets (2026-10-19; step mapping confirmed 2026-11-09) | Use the **green variants** `gif_*_green.c` instead of the original red `gif_*.c` wherever one exists; **`gif_creality.c` replaces `gif_voron.c`** (idle logo). `gif_qgling_green` is **kept** for self-test step 5, Bed leveling. UI accent follows the GIFs: **green**. |
 | Physical input | **BOOT button on GPIO0** (on the board) is the only input. There is no touch screen and the backlight is hard-wired. |
 | Final hardware (2026-11-08) | **ESP32-S3-Zero**, 4 MiB flash and 2 MiB embedded PSRAM; owner chip report identifies ESP32-S3 QFN56 revision v0.2, XMC flash, AP_3v3 PSRAM, 40 MHz crystal. One display map: SCK1/MOSI2/DC3/CS4/RST5. Native USB-C flashing/reset authorized on **COM8**. BOOT GPIO0, no touch/sensors/MISO/backlight control; printer `192.168.0.55:9999`. Allocate LVGL/GIF memory explicitly in PSRAM; retain internal DMA buffers. S3 build/flash, memory margin, rendering, ten-minute playback and repeated cold boots passed. |
-| Printing layout | **Auto-rotating pages** (progress/time ↔ temperatures ↔ layer/file); a double-click jumps to the next page |
+| Printing layout | **Auto-rotating pages** (progress/time ↔ temperatures ↔ layer/file); a single click jumps to the next page |
 | GUI library | **LVGL 8.4.0** (last v8; its GIF decoder needs ~20 % less RAM than v9) |
 | Web page security | **No admin password.** The device is LAN-only; risk accepted (see §11). |
 | Language / units | English, °C, 24 h time (owner confirmed 2026-11-06) |
 | Reference captures | Owner's **K1 Max** legacy sessions: full print with calibration, print without calibration, pause → resume → stop, connect during a print (DWIN sw 1.3.3.8 / 1.3.3.29), plus idle connect on 1.3.5.19. In addition, `test/fixtures/` contains **14** timed K1 Max 1.3.5.19 JSONL captures with reviewed sibling expected sequences. November 10 adds connecting during an existing error/recovering/resuming/completing/menu leveling, plus boot-time placeholder/file-list/input-shaping/leveling evidence. All captures have `tx:0`. Remaining gaps are deferred in protocol doc §7. |
-| Target printer firmware | **Current Creality firmware (K1 family 1.3.5.x, K2 current)** is primary; 1.3.3.x remains a compatibility target based on legacy owner captures, which are not checked in as fixtures |
+| Target printer firmware | **K1-family 1.3.5.x** is primary for `2.0.0-creality`; 1.3.3.x remains a compatibility target based on legacy owner captures, which are not checked in as fixtures. Current K2 firmware is a future validation target. |
 | Completed/Stopped screen time | Default **10 min**, configurable; 0 = until the next state change (owner confirmed 2026-11-06) |
 | Validated implementation slice (2026-11-08) | Isolated `spikes/display`: **ESP-IDF 5.5.5 with Arduino 3.3.12 as a component**, LVGL 8.4.0, native IDF SPI2/GC9A01, PSRAM allocation and internal DMA strips. COM8 flash and network-loaded S3 validation passed; owner performs visible checks. |
 | Build-system scope (owner-approved 2026-11-10) | **ESP-IDF 5.5.5 / CMake for the full firmware**, Arduino 3.3.12 component and LVGL 8.4.0. PlatformIO removed. Native CMake/CTest now covers rotation; production model/parser tests remain Phase 4. Owner accepted the Phase 1 RGB/uptime flash; latest Phase 2 changes still need hardware checks. |
@@ -122,7 +122,7 @@ The owner's working S3 net-clock reference and accepted native IDF spike validat
 | gif_printed_green | gif_printed | 177×70 | 60 × 30 ms = 1.80 s | 82.6 KB | 48.4 KB | completed (S10) |
 | **Total** | | | | **447.46 KiB (458,197 bytes)** | max **87.9 KiB (90,000 bytes)** | |
 
-  Comment, plain-text, and XMP application extensions were stripped from these GIFs with `tools/strip_gif_meta.py` (≈ 1 KB each; `NETSCAPE2.0` is kept because LVGL's gifdec stops after one pass without it), then the C files were regenerated with `tools/bin2c.py`.
+  Comment, plain-text, and XMP application extensions were stripped from these GIFs (≈ 1 KB each; `NETSCAPE2.0` is kept because LVGL's gifdec stops after one pass without it), then the C files were regenerated with `tools/bin2c.py`.
 
   Compared with the previous asset set, the change is **+85 KB flash** (`gif_creality` and `gif_qgling_green` added; `gif_homing_green` is 85 KB smaller than `gif_homing`). The peak RAM does not change: `gif_creality` has the same 150×150 canvas as the `gif_voron` it replaces, and the same peak as `gif_print`.
 - Deleted: `gif_voron` (Voron branding) and the original red `gif_heated`, `gif_homing`, `gif_print`, `gif_printed`, `gif_probing`, `gif_qgling`, and `gif_standby` (replaced by their `_green` variants).
@@ -149,7 +149,7 @@ The owner's working S3 net-clock reference and accepted native IDF spike validat
  │  WebPortal: reads snapshot/config copies,  │   └────────────────────────────┘
  │  posts ConfigChange to net_task queue      │
  └────────────────────────────────────────────┘
- Settings (NVS Preferences, schema v1, mutex): loaded at boot, written only by net_task
+ Settings (single JSON value in NVS, schema v1, short snapshot mutex): loaded/written only by net_task
 ```
 
 Rules:
@@ -182,12 +182,11 @@ src/
   ui/ui_manager.{h,cpp}
   ui/screens/*.{h,cpp}        one file per screen (§8)
   ui/theme.{h,cpp}            colors, styles, fonts
-  ui/assets/gif/*.c           kept GIFs (§3.3; `_green` file and symbol names unchanged)
+  ui/assets/gif/*.gif         six active GIFs
   ui/assets/fonts/*.c         regenerated 4 bpp fonts
-  ui/assets/icons/*.c         small nozzle/bed/chamber icons (≤ 32 px)
-  ui/assets/images/*.c        original gray/red heater artwork (large native images; separately budgeted)
-  ui/assets/reference/*.c     unlinked decorative candidates retained until visual replacement review
-lib/Button/                   kept (GPIO0)
+  ui/assets/icons/*.png       small telemetry icons (≤ 32 px)
+  ui/assets/images/*.png      original gray/red heater artwork (large native images; separately budgeted)
+lib/button/                   kept (GPIO0)
 lib/creality_model/           PrinterModel: merge, coercion, state derivation (no Arduino deps)
 lib/ws_stream/                RFC 6455 client-side frame parser/encoder (no Arduino deps) + thin WiFiClient adapter
 web/index.html                editable source of the settings page
@@ -283,7 +282,7 @@ idf.py -B $build -D IDF_TARGET=esp32s3 -D "SDKCONFIG=$build/sdkconfig" `
   -D SDKCONFIG_DEFAULTS=sdkconfig.defaults build
 ```
 
-Current root application is **display-only**, not feature-complete. The Phase 1 440,432-byte RGB/uptime image was owner-flashed/validated. The current Phase 2 image builds at **467,616 bytes / 88% app headroom**, adding a shared-source 1.5-second splash, slim LVGL configuration and tested register-level rotation API. One UI task/core1, internal DMA strips and explicit PSRAM policy remain. New image/alternate orientations still need physical checks; application networking/control is absent. Native rotation CTest passes; model/parser tests remain Phase 4.
+Current root application has **settings, Wi-Fi and display diagnostics**, not a portal or printer client. The owner flashed and validated the Phase 2 splash-to-RGB/uptime image, not the current network-enabled firmware. Core 0 owns NVS, the change queue and Wi-Fi; core 1 owns LVGL and applies rotation. Actual NVS writes/reboot recovery, queue behavior, network transitions and alternate rotations remain on-device checks.
 
 ### 5.2 `lv_conf.h` key changes
 
@@ -323,6 +322,8 @@ Firmware estimate is ~1.8–2.2 MB (the Arduino 3.x baseline plus ≈ 0.46 MB of
 
 ## 7. Settings (NVS namespace `knomi`, schema version 1)
 
+The following are **logical fields**, stored together as one bounded, versioned JSON string under NVS key `config`, not raw struct bytes or independently committed keys. The namespace remains `knomi`. The strict persistence codec contains passwords and must never be used for an HTTP response; public snapshots contain only non-secret fields/presence booleans. Missing/invalid/unsupported records do not trigger automatic erase/default writes. Details and limits: `src/settings/README.md`.
+
 | Key | Type | Default | Validation | Applied |
 |---|---|---|---|---|
 | `schema` | u8 | 1 | Migrate or reset on mismatch | boot |
@@ -340,8 +341,9 @@ Firmware estimate is ~1.8–2.2 MB (the Arduino 3.x baseline plus ≈ 0.46 MB of
 
 Behavior:
 
-- **Factory reset** erases the namespace.
+- **Factory reset** clears only entries under `knomi`; unrelated namespaces/partition are not erased. The store primitive exists; button/reboot integration remains later work.
 - The web API returns passwords only as `"set": true/false` (fixes D3).
+- **Implemented 3.1:** shared field/POSIX-TZ validation, strict schema/type/size/complete-document checks, MAC-derived defaults, NVS adapter, short protected public snapshots and a four-entry owning change queue. Only the core0 owner persists; UI task applies loaded/changed rotation. Revisions prevent stale updates within one boot; queued is not yet a durable-save acknowledgement. Public endpoint/completion reporting, Wi-Fi application, device reboot/write/fault testing remain pending.
 
 ## 8. Display specification (240×240 round)
 
@@ -385,8 +387,8 @@ General rules:
 | `PAUSED` | S8 with paused styling | State change |
 | `STOPPED` | S9 Stopped | `result_min` elapsed or state change |
 | `COMPLETED` | S10 Completed sequence | `result_min` elapsed or state change |
-| `ERROR` | S11 Error, including while paused/printing | Printer clears errcode to 0, or link/readiness changes; job activity/local acknowledgement alone never suppresses ERROR |
-| Button click | S12 Info overlay (10 s) | Timeout or click |
+| `ERROR` | S11 Error, including while paused/printing | Printer clears errcode to 0, or link/readiness changes; job activity alone never suppresses ERROR. No local acknowledgement |
+| Button double-click | S12 Info overlay (30 s) | Timeout or double-click |
 
 ### 8.2 Screens
 
@@ -400,10 +402,10 @@ General rules:
 | S4b Printer offline | Spinner (red after the 3rd failure), "Printer <host>:<port>", "Connecting… / Unreachable, retry in N s", own IP (small) |
 | S5 Idle | Page A: `gif_creality` (Creality logo). Page B: `gif_standby_green`. Page C: read-only adaptation of the original paired nozzle/bed panels, preserving icons and actual-over-target hierarchy; use the removed Preheat-button area for chamber data if the render fits, plus "Last: <file> ✓/✕" when applicable. Pages rotate every `page_secs`; A → B swaps the source of the single GIF object. **If any target > 0 while idle**, keep page C visible. Label "Nozzle heating" or "Bed heating" until that heater first reaches target, nozzle first; after both reach target keep temperatures visible without a false heating label on later dips. No touch/preheat controls. |
 | S6 Processing | Nozzle/bed heating uses the original centered large gray/red icon-fill presentation: 24 px actual above and target below, native asset scale, selected heater first. This supersedes the generic two-bar heating draft. Red fill is clamped actual/target, never recolored green; unknown/zero target is handled safely. For Homing/Bed leveling/Input shaping/Preparing/Stopping/Resuming, keep the operation identifiable and expose the selected heater without losing step/operation information; combined layout requires preview per `docs/SCREENS.md`. Use `gif_homing_green` for homing. Idle `deviceState:3/4/7` preempts and clears a stale result latch even when the previous filename/progress 100 remain. |
-| S7 Self-test | `gif_probing_green` in the center, switching to `gif_qgling_green` while `withSelfTest` = 5 ("Bed leveling"). Label "Self-test · step N" plus the name in protocol doc §5.3, the selected pending heater (nozzle first), and nozzle/bed temperatures (small). `withSelfTest` is a **step number** (1–5, then 100), not a percentage. The outer ring shows 5 step segments, with completed steps filled. |
+| S7 Self-test | Step 1: green magnifier. Step 2: `gif_homing_green`. Step 3: nozzle cleaning text with the selected heater graphics while heating (nozzle first). Step 4: `gif_probing_green`. Step 5: `gif_qgling_green` for Bed leveling, only when reported by the printer. Other steps show temperatures as text. `withSelfTest` is a **step number** (1–5, then 100), not a percentage. |
 | S8 Printing | Preserve the original 48 px warm-yellow percentage, 212 px / 20 px progress arc and 230/240 px decorative rings; theme arcs green. The sensor-free v1 runtime centers the percentage (generated v2 y=50 is not the whole reference). P1 adds compact **remaining and elapsed time** below the percentage instead of X/Y/Z sensor bars, plus job status/selected pending heater; exact spacing follows the render guide. P2 adapts original nozzle/bed temperature panels with chamber. P3 shows layer/total, filename and optional fan/speed. Keep auto-rotation and the progress frame on data pages. On processing → printing, the existing heated/print GIF interstitial sequence remains. **Paused:** same composition with amber state styling. **Any nonzero error switches to S11**, even while paused/printing. |
 | S9 Stopped | Grey ring, ✕ symbol, "Print stopped" (or "Print failed" for state 3), filename, "at 57 %", elapsed time |
-| S10 Completed | `gif_print_ok` (1.8 s, one loop) → `gif_printed_green` (≈ 7 s, 4 loops of 1.8 s) → summary: light-green ring, ✓, "Completed", filename, total time. On the summary, the button double-click replays the animation. |
+| S10 Completed | `gif_print_ok` (1.8 s, one loop) → `gif_printed_green` (≈ 7 s, 4 loops of 1.8 s) → summary: light-green ring, ✓, "Completed", filename, total time. On the summary, a single button click replays the animation without extending the result timeout. |
 | S11 Error | Red ring, ⚠ symbol, "Printer error", code/key, and printer model. Takes precedence over all ready-printer job/calibration states. A click marks the error seen locally but leaves logical ERROR and the fault visible while errcode is nonzero; it never clears the printer's error or sends a command. Captures prove printer-side clearing during stop and manual recovery/resume, not a universal clearing rule. |
 | S12 Info | Device IP, hostname, RSSI, printer host:port, link state, printer model and firmware ("update available 1.3.5.22" from `linuxOtaInfo`, if pushed), FW version, free heap / largest block |
 
@@ -411,13 +413,13 @@ General rules:
 
 | Action | Effect |
 |---|---|
-| Click | Show/hide S12 Info; on S11 mark the error seen locally without clearing/suppressing active ERROR |
-| Double-click | Next page on rotating screens (S5, S8, S1); this pauses auto-rotation for 30 s |
-| Hold ≥ 5 s | The screen shows a countdown. On release: **start setup mode** (AP + captive portal). Settings are kept. |
-| Hold ≥ 15 s | **Factory reset** (erase NVS, reboot). The countdown screen turns red after 5 s. |
+| Click | Next page on rotating screens (S5, S8, S1), holding it for 30 s; replay the animation on the Completed summary |
+| Double-click | Show/hide S12 Info; on S11 mark the error seen locally without clearing/suppressing active ERROR |
+| Release after holding 5 s to under 20 s | **Open or exit setup mode** (AP + captive portal). Settings are kept. At 5 s, the red 15 s reset countdown begins below the setup instruction. |
+| Release after holding ≥ 20 s | **Factory reset** in either setup mode (clear KNOMI settings only, then reboot on success). |
 
 > GPIO0 is a strapping pin: holding it during power-on/reset enters the ROM bootloader. Document this in the README.
-> The existing `lib/Button` debounce and click detection are reused. Hold durations are measured in `UiManager`.
+> The existing `lib/button` debounce and click detection are reused. Hold durations are measured in `UiManager`.
 
 ### 8.4 GIF handling
 
@@ -443,6 +445,8 @@ BOOT ─▶ no ssid ────────────────────
 - AP IP `192.168.4.1/24`. The captive portal answers `/generate_204`, `/hotspot-detect.html`, `/connecttest.txt`, and `/ncsi.txt`, and redirects any other host to the portal.
 - After STA connects, start NTP with `configTzTime(tz, "pool.ntp.org", "time.google.com")`. "NTP valid" means the epoch is greater than 2025-01-01.
 - `WiFi.scanNetworks(async=true)` runs only on demand (`/api/scan`). Results are cached for 30 s.
+
+Phase 3.3/3.4 adds `_http._tcp`, captive HTTP redirects and on-demand scan caching. Client captive discovery and STA behavior remain to be verified on hardware.
 
 ### 9.2 Creality client (normative behavior in the protocol doc)
 
@@ -475,7 +479,7 @@ BOOT ─▶ no ssid ────────────────────
 - **Read-only guarantee:** the client exposes no API other than sending `ok` and the `ReqPrinterPara` get. A unit test greps the source for `"set"` and fails if found.
 - A snapshot is published at most every 100 ms (coalescing bursts) and immediately on a logical state change.
 
-### 9.3 Web portal (ESPAsyncWebServer, port 80)
+### 9.3 Web portal (ESP-IDF `esp_http_server`, port 80)
 
 | Route | Method | Purpose |
 |---|---|---|
@@ -485,7 +489,7 @@ BOOT ─▶ no ssid ────────────────────
 | `/api/config` | POST | JSON body; validated server-side. Returns 400 with field errors, or `{ok:true, restart:false}`. |
 | `/api/scan` | GET | Starts or returns the async scan: `[{ssid,rssi,secure}]` |
 | `/api/restart` | POST | Reboots after 500 ms |
-| `/api/factory-reset` | POST | Erases NVS and reboots (the UI asks for confirmation) |
+| `/api/factory-reset` | POST | Clears only the KNOMI settings namespace and reboots; requires confirmation and current revision |
 | captive routes | GET | Only in AP mode |
 
 - All values are injected through JSON and `textContent`; no server-side templating (fixes D4).
@@ -540,7 +544,7 @@ Sizes: S ≤ 0.5 d, M ≈ 1–2 d, L ≈ 3+ d.
 | `src/wifi_setup.cpp`, `src/knomi.h`, `src/config.h` | rewrite → `net/wifi_manager`, `settings/`, `app_config.h` | D5, D6, D7 |
 | `include/favicon.h` | delete (inline SVG favicon in HTML) | BTT logo, 27 KB |
 | `include/lv_conf.h` | edit per §5.2 | |
-| `lib/Button/` | keep | GPIO0 button |
+| `lib/button/` | keep | GPIO0 button |
 | `buildroot/boards/*` | delete | Standard board used |
 | `spiffs_16MB.csv` | delete → `partitions_4MB.csv` | §6 |
 | `platformio_upload_ota.py` | delete | USB only |
@@ -560,10 +564,10 @@ Sizes: S ≤ 0.5 d, M ≈ 1–2 d, L ≈ 3+ d.
 
 | # | Task | Size |
 |---|---|---|
-| 3.1 | `settings` module: schema, defaults, validation functions (shared by the web API and unit tests), mutex, `ConfigChange` queue | M |
-| 3.2 | `wifi_manager` state machine (§9.1), captive DNS, mDNS, NTP | M |
-| 3.3 | `web/index.html` (vanilla JS, ≤ 15 KB gzipped) + `tools/build_web.py` pre-build gzip → `web_portal_html.h` | M |
-| 3.4 | `web_portal` routes (§9.3), JSON validation, captive routes | M |
+| 3.1 | **Foundation implemented 2026-11-10:** fixed-size model, strict validation/storage codec, one schema1 JSON value in `knomi/config`, non-destructive fallback, NVS adapter, core0 owner/four-entry queue, public snapshots without password bytes, core1 loaded/live rotation dispatch. **Build 507,984 bytes; 3/3 native targets pass**, including 624 codec/validation checks and mock storage failures/recovery. Queue acceptance is not save acknowledgement. Real NVS reboot/write/queue HIL and portal completion reporting pending; no Wi-Fi/portal/client yet | M |
+| 3.2 | Implemented `wifi_manager` state machine (§9.1), AP-only captive DNS, mDNS hostname and NTP. Native tests cover timing and DNS. HTTP service advertisement, redirects and on-demand scan remain portal work; hardware validation pending | M |
+| 3.3 | Implemented `web/index.html` and `tools/build_web.py`; 3,608-byte gzipped asset embedded in firmware; desktop/mobile browser workflow checked with mock API | M |
+| 3.4 | Implemented portal routes (§9.3), bounded revisioned settings patches, commit acknowledgements, scan and captive redirects. Printer status contains configured address and offline link only until Phase 4. Firmware builds; board validation pending | M |
 | 3.5 | Network screens S1–S4a, wired to `NetStatus` | M |
 
 ### Phase 4: Creality client and printer model
@@ -571,7 +575,7 @@ Sizes: S ≤ 0.5 d, M ≈ 1–2 d, L ≈ 3+ d.
 | # | Task | Size |
 |---|---|---|
 | 4.1 | `lib/creality_model`: `PrinterModel` struct with `has_value` flags; `coerce_number()`; `merge(JsonObjectConst)`; `connect` valid flag; chamber capability by late discovery (protocol doc §3); filename basename plus UTF-8-safe truncation (≤ 63 bytes); model/board-code detection; firmware string parsing; offered printer update (`linuxOtaInfo.version`) | M |
-| 4.2 | `derive_state()` per protocol doc §5.4/5.5, including separate first-reach heater latches/nozzle priority, calibration preempting stale results, unconditional ready-printer ERROR precedence, sub-label, debounce, freshness, local acknowledgement without suppressing ERROR, and new-job detection | M |
+| 4.2 | `derive_state()` per protocol doc §5.4/5.5, including separate first-reach heater latches/nozzle priority, calibration preempting stale results, unconditional ready-printer ERROR precedence, sub-label, debounce, freshness, and new-job detection | M |
 | 4.3 | Unit tests (`test/test_creality_model`): coercion (number / string / "" / null / "007"), delta merge, every rule in protocol doc §5.4, and **replay of each fixture against a reviewed `*.expected.txt` sequence**. The protocol doc §5.5 legacy sequences are not the fixture baselines; generate the baselines from the checked-in 1.3.5.19 JSONL with `tools/derive_prototype.py`, review them, and commit them during Phase 0.4. The C++ port must produce the identical sequence for every fixture.<br>The replay harness reads §4.2 files with ArduinoJson:<br>• Each `rx` text goes through the same ≤ 4 KB limit as the client.<br>• The injected clock advances to each event's `t` (250 ms steps for legacy files), so debounce and freshness are tested with the real timing.<br>• A `close` event acts as a disconnect: `reset()`, then `OFFLINE`, as `derive_prototype.py` does. | M |
 | 4.4 | `lib/ws_stream` frame parser/encoder + native unit tests (protocol doc §4, plan §9.2), then the `creality_client` adapter: connect/resolve, handshake, heartbeat, silence watchdog, backoff, JSON filter with the static arena, snapshot publish, statistics (frames, skipped large frames with their first key, reconnects, max frame size) exposed in `/api/status` | L |
 | 4.5 | `tools/fake_printer.py`: replays §4.2 capture files at 1–50× speed, including checked-in 23–28.7 KB history/timelapse frames and the boot capture's **79,463-byte file lists / connect:0 placeholder**. Also test synthetic frames larger than the observed maximum.<br>• Each `open`…`close` segment serves one client connection; `rx` events are sent at their recorded `t`.<br>• A server-side `close` closes the socket with the recorded code.<br>• A `connect_failed` gap refuses connections for its duration (printer reboot).<br>• `tx`, `note`, and `error` events are skipped, and notes are echoed to the console.<br>Scripted faults (silence, close, oversized frame, fragmented frames, blank fields, `ok` frames, heartbeat on/off) | S |
@@ -589,7 +593,7 @@ Sizes: S ≤ 0.5 d, M ≈ 1–2 d, L ≈ 3+ d.
 
 | # | Task | Size |
 |---|---|---|
-| 6.1 | Integrate `lib/Button` on GPIO0 in `ui_task`; actions per §8.3, including hold countdown screens; setup mode and factory reset through `ConfigChange` | S |
+| 6.1 | Integrate `lib/button` on GPIO0 in `ui_task`; actions per §8.3, including hold countdown screens; setup mode and factory reset through `ConfigChange` | S |
 
 ### Phase 7: Hardening and polish
 
@@ -605,7 +609,7 @@ Sizes: S ≤ 0.5 d, M ≈ 1–2 d, L ≈ 3+ d.
 | # | Task | Size |
 |---|---|---|
 | 8.1 | Write the documents in §12 | M |
-| 8.2 | GitHub Actions: pinned IDF 5.5.5 firmware build plus native CMake/CTest on push/PR; upload app/bootloader/partitions and a merged flash image for ESP Web Flasher. No PlatformIO pipeline | S |
+| 8.2 | GitHub Actions: pinned IDF 5.5.6 firmware build plus native CMake/CTest on push/PR; upload app/bootloader/partitions and a merged flash image for ESP Web Flasher. No PlatformIO pipeline | S |
 | 8.3 | Version `2.0.0-creality`, `CHANGELOG.md`, release with the binaries | S |
 
 ### Dependencies
@@ -627,7 +631,7 @@ Phase 4.1–4.3 (pure logic, native tests) can be developed in parallel with Pha
 | Printer firmware differences in state codes | Wrong screen | K1 Max fixtures verify `state:7` (stopping) and `state:9` (pre-job transient), in addition to the documented print states; unknown codes → PROCESSING if a file is set, else IDLE; log unknown codes. **K2 captures still needed.** |
 | Large unsolicited list frames (23.4–28.7 KB history/timelapse and 79,463-byte file lists in fixtures) | Reconnect churn or heap exhaustion | Own streaming client skips frames > 4 KB without allocating (§9.2); replay observed frames and larger synthetic cases; live device validation is still required |
 | Placeholder dump on 1.3.5.x (`connect:0`, zero/empty/invalid values) | Invalid temperatures, hidden chamber or false IDLE during startup | Boot fixture verifies NOT_READY until `connect:1`, with capabilities arriving first. Re-evaluate on every merge; one proposed `ReqPrinterPara` at 0 -> 1 remains an unverified safety net for active-job fields, not a captured request |
-| Stale error or result after a reconnect | Misleading screen | Freshness rules (§5.5); never suppress a valid nonzero ERROR because a job is paused/printing or locally acknowledged. A new idle calibration clears the old result latch |
+| Stale error or result after a reconnect | Misleading screen | Freshness rules (§5.5); never suppress a valid nonzero ERROR because a job is paused or printing. A new idle calibration clears the old result latch |
 | Concurrent-client limit on the printer | KNOMI or Creality Print disconnected | Verify in Phase 0.4; only one socket from KNOMI; backoff |
 | Creality firmware update changes the protocol | Data missing | Tolerant parser (unknown/missing fields → `--`); fixtures make regressions visible |
 | No auth on the web page (owner decision) | Anyone on the LAN can change settings | LAN-only device, JSON-only POST, no secrets returned; can be added later |
@@ -654,7 +658,7 @@ Phase 4.1–4.3 (pure logic, native tests) can be developed in parallel with Pha
 ### 13.1 Automated
 
 - **Current Python reference checks:** `python -m unittest discover -s test -p test_derive_prototype.py -v` passes 16 focused tests. All 14 owner-approved baseline files match fresh `tools/derive_prototype.py` replay. They assert pre-debounce logical sequences, not wall-clock timing, physical UI transitions or production C++ behavior.
-- **Current native CMake/CTest:** rotation register mapping/BGR/default preservation and invalid indices (1/1 passes). Production coercion/merge/model/parser/freshness/settings/formatting tests remain planned; no physical rotation is proven by native tests.
+- **Current native CMake/CTest:** **3/3** rotation, settings validation/codec (624 checks), mock store/revision/secret-preservation/write/reset/recovery targets pass. These do not prove physical rotation, actual NVS power-loss/reboot behavior or FreeRTOS queue scheduling. Production printer model/parser/freshness tests remain Phase 4.
 - **Fake-printer integration** (manual run against the device on the LAN): all scenarios in Phase 4.5.
 
 ### 13.2 Hardware-in-the-loop checklist
@@ -666,13 +670,13 @@ Phase 4.1–4.3 (pure logic, native tests) can be developed in parallel with Pha
 | H3 | Wrong Wi-Fi password | AP fallback after 20 s; the settings are **not** switched to AP permanently |
 | H4 | Router off for 10 min, then on | S3 → (AP+STA after 5 min) → reconnects automatically; AP disappears |
 | H5 | Printer powered off | S4b with backoff; recovers within 60 s after the printer boots |
-| H6 | Full print on K1-family and K2 | idle → (self-test) → processing (heating/homing) → printing pages → completed sequence → idle after `result_min` |
+| H6 | Full print on K1-family; K2 validation deferred for `2.0.0-creality` | idle → (self-test) → processing (heating/homing) → printing pages → completed sequence → idle after `result_min` |
 | H7 | Pause/resume | Amber paused styling, then back to printing |
 | H8 | Cancel during printing and during heating | Stopped screen (no false "completed"); "Stopping…" while the printer reports state 7 |
-| H9 | Nonzero printer error, including initial connect while paused and while printing | S11 ERROR always visible while the valid error remains nonzero; a local acknowledgement never clears/suppresses it. Printer clears error -> derive the current job state |
-| H10 | KNOMI reboot after a print finished hours ago | Idle with "Last: … ✓", **not** the Completed screen |
+| H9 | Nonzero printer error, including initial connect while paused and while printing | S11 ERROR always visible while the valid error remains nonzero. Printer clears error -> derive the current job state |
+| H10 | KNOMI reboot after a print finished hours ago (deferred for `2.0.0-creality`) | Future target: idle with the previous result on Last Print, without replaying the Completed screen. This release keeps the result only until KNOMI reboots. |
 | H11 | Creality Print / Home Assistant connected at the same time | Both keep working |
-| H12 | Button: click / double / hold 5 s / hold 15 s | Info / next page / setup mode / factory reset |
+| H12 | Button: click / double / release after 5 s / release after 20 s | Next page / Info / toggle setup mode / factory reset |
 | H13 | Accented filename (e.g. `Fogaskerék_PLA.gcode`) | Rendered correctly and scrolling |
 | H14 | 24 h soak while idle + one long print | No reset; heap stable; GIFs always load |
 | H15 | K1 Max 1.3.5.19 boot/connect and job start/end, or fake-printer replay of captured history/timelapse/79,463-byte file lists | No WS reconnect; skipped-frame counter increases. The boot fixture contains the list push, but a live push is not required on every connection |

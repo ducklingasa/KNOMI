@@ -1,6 +1,7 @@
 /build/
 /managed_components/
 /.vscode/
+/.venv/
 /sdkconfig
 /sdkconfig.old
 __pycache__/

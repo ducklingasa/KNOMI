@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KNOMI Setup</title>
+<style>
+:root{color-scheme:light;--surface:#fff;--line:#d5dfd9;--ink:#17211e;--muted:#4b5954;--accent:#329a40;--green-ink:#226c2d;--success:#17cc5f;--danger:#cb5e59;--danger-ink:#9d3834}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);font:16px/1.4 'Segoe UI',sans-serif;background:repeating-linear-gradient(135deg,#f3f8f6,#f3f8f6 9px,#eff5f2 9px,#eff5f2 10px)}
+main{max-width:820px;margin:auto;padding:16px 20px 24px}form{margin:0}.panel{margin:0 0 12px;padding:16px 20px;border:1px solid var(--line);border-radius:8px;background:var(--surface);box-shadow:0 3px 8px #18352708;min-width:0}
+.masthead,.system{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.identity{border-left:4px solid var(--accent);padding-left:14px}.identity p,.heading p{margin:0;color:var(--muted);font-size:14px}.identity strong{font-weight:600}.brand{display:grid;justify-items:end;gap:6px}.wordmark{font-size:21px;font-weight:800}.status{display:inline-flex;align-items:baseline;gap:8px;font-size:14px;font-weight:600}.status::before{content:'';flex:none;width:8px;height:8px;border-radius:50%;background:#86928b}.status[data-state=online]::before{background:var(--success)}#link{padding:6px 10px;border-radius:5px;background:#eef2ef}#link[data-state=online]{background:#e8f7ea;color:var(--green-ink)}
+h1,h2,h3{margin:0;line-height:1.2}h1{font-size:29px}h2{font-size:20px}h3{font-size:16px}.heading{display:flex;gap:10px;align-items:center;margin-bottom:12px}.system .heading{margin:0}.icon{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}.heading>.icon{width:30px;height:30px;color:var(--green-ink)}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0 0}.metric{padding:9px 12px;border:1px solid var(--line);border-radius:7px;background:#fafcfb;min-width:0}.metric .icon{display:block;width:20px;height:20px;margin-bottom:4px}.metric dt{font-size:13px;color:var(--muted)}.metric dd{margin:2px 0 0;font-weight:700;overflow-wrap:anywhere}.metric .status{font-size:inherit}
+fieldset{border:0;margin:0;padding:0;min-width:0}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 20px;align-items:end}.wide{grid-column:1/-1}.subheading{border-top:1px solid var(--line);margin:11px 0 8px;padding-top:10px}label{display:block;font-size:14px;font-weight:500;min-width:0}input:not([type=checkbox]),select{display:block;width:100%;min-height:44px;margin-top:3px;padding:7px 10px;color:var(--ink);border:1px solid #aebeb5;border-radius:5px;background:var(--surface);font:inherit;font-size:16px}.check{display:flex;gap:8px;align-items:center;min-height:44px}.check input{width:17px;height:17px;margin:0;accent-color:var(--accent)}
+button,.reload{display:inline-flex;justify-content:center;align-items:center;gap:7px;min-height:44px;padding:7px 12px;border:1px solid var(--accent);border-radius:5px;background:var(--surface);color:var(--green-ink);font:inherit;font-weight:600;cursor:pointer;text-decoration:none}button .icon{width:18px;height:18px}button:hover:not(:disabled),.reload:hover{background:#edf7ef}button[type=submit]{background:#267b32;color:#fff}button[type=submit]:hover:not(:disabled){background:var(--green-ink)}button:disabled{opacity:.55;cursor:default}.neutral{color:var(--ink);border-color:#aebeb5}.danger{color:var(--danger-ink);border-color:var(--danger)}.danger:hover:not(:disabled){background:#fff1f0}.reload{border-color:transparent}.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.actions output{font-size:14px;color:var(--muted);overflow-wrap:anywhere}.save-bar{border-top:1px solid var(--line);margin-top:13px;padding-top:12px}#notice{margin:8px 0 0;color:var(--green-ink);overflow-wrap:anywhere}#notice:empty{margin:0}#notice[data-error=true]{color:var(--danger-ink)}footer{text-align:center;color:var(--muted);font-size:13px;padding:4px 0} :focus-visible{outline:2px solid var(--green-ink);outline-offset:2px}
+@media(max-width:620px){main{padding:12px}.panel{padding:14px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{gap:8px 12px}}
+@media(max-width:460px){.grid{grid-template-columns:1fr}.brand{justify-items:start}.system{align-items:flex-start}.system .actions{width:100%}}
+.wordmark{display:block;width:156px;height:24px;fill:currentColor}
+</style>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="chip" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></symbol>
+<symbol id="network" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="16" width="6" height="5" rx="1"/><rect x="16" y="16" width="6" height="5" rx="1"/><path d="M12 7v5m-7 4v-4h14v4"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="print" viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/></symbol>
+<symbol id="wifi" viewBox="0 0 24 24"><path d="M2 8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0m-11 4a6 6 0 0 1 8 0m-4 4h.01"/></symbol>
+<symbol id="display" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-5 0h10"/></symbol>
+<symbol id="system" viewBox="0 0 24 24"><path d="M10 2h4l.7 3 2 .9 2.7-1.6 2.8 2.8-1.6 2.7.9 2 2.5.7v3l-2.5.7-.9 2 1.6 2.3-2.8 2.8-2.7-1.6-2 .9L14 24h-4l-.7-2.4-2-.9-2.7 1.6-2.8-2.8 1.6-2.3-.9-2L0 14.5v-3l2.5-.7.9-2-1.6-2.7 2.8-2.8 2.7 1.6 2-.9z" transform="translate(2 1) scale(.83)"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="refresh" viewBox="0 0 24 24"><path d="M20 5v5h-5M4 19v-5h5m-4-4a7 7 0 0 1 12-4l3 4M4 14l3 4a7 7 0 0 0 12-4"/></symbol>
+</svg>
+<main>
+<header class="panel masthead"><div class="identity"><h1>KNOMI</h1><strong>Display controller setup</strong><p>For Creality printers</p></div><div class="brand">
+<svg class="wordmark" viewBox="0 10.25 24 3.5" role="img" aria-label="Creality"><path d="m3.215 10.33-1.772.01c-.785.029-1.42.737-1.443 1.613v.088c.018.903.69 1.629 1.51 1.629h1.705c.01 0 .02-.011.02-.024v-.603a.02.02 0 0 0-.02-.022H1.508c-.501 0-.92-.443-.928-1.001-.007-.569.405-1.034.912-1.034l1.723-.007c.01 0 .02-.01.02-.022v-.603c0-.013-.01-.024-.02-.024m.412 0c-.011 0-.02.011-.02.024v3.292c0 .013.009.024.02.024h.54c.012 0 .02-.011.02-.024V11a.02.02 0 0 1 .02-.021h1.606c.168 0 .314.145.32.333.006.198-.137.36-.313.36l-1.533.002c-.018 0-.028.023-.016.037l1.75 1.95q.006.008.014.009H6.8c.017 0 .026-.025.014-.04L5.64 12.32h.183c.496 0 .898-.454.89-1.01-.006-.546-.416-.98-.905-.98zm4.873 0c-.827 0-1.5.75-1.5 1.67s.673 1.67 1.5 1.67h1.68c.01 0 .02-.011.02-.024v-.603c0-.012-.01-.022-.02-.022H8.5c-.404 0-.75-.292-.871-.697h2.55q.019-.002.02-.023v-.604q-.001-.02-.02-.021h-2.55c.123-.405.468-.697.872-.697h1.68c.01 0 .02-.012.02-.024v-.601c0-.013-.01-.024-.02-.024zm3.709 0q-.021 0-.033.024l-1.7 3.28c-.007.016 0 .036.016.036h.625a.02.02 0 0 0 .018-.012l1.056-2.045a.02.02 0 0 1 .036 0l.71 1.375c.008.015-.002.033-.017.033h-.928q-.01 0-.015.012l-.313.602c-.008.015.002.033.018.033h2.242c.015 0 .025-.018.017-.033l-1.697-3.281a.04.04 0 0 0-.035-.024m2.03.002c-.01 0-.02.01-.02.022v2.94c0 .207.15.376.336.376h2.148c.01 0 .022-.011.022-.024v-.603a.02.02 0 0 0-.022-.022H14.82A.02.02 0 0 1 14.8 13v-2.646c0-.013-.01-.022-.02-.022h-.54zm2.84 0c-.01 0-.02.01-.02.022v3.292c0 .013.01.024.02.024h.542c.01 0 .02-.011.02-.024v-3.292c0-.013-.01-.022-.02-.022h-.54zm.85 0c-.01 0-.02.01-.02.022v.601c0 .012.01.024.02.024h1.169c.01 0 .02.009.02.021v2.646c0 .013.01.022.02.022h.54c.01 0 .02-.01.02-.022V11a.02.02 0 0 1 .02-.021h1.172a.02.02 0 0 1 .015.007l1.018 1.354a.02.02 0 0 1 .004.014v1.292c0 .013.008.024.02.024h.54c.011 0 .02-.011.02-.024v-1.292q0-.009.006-.014l1.482-1.97c.011-.016.001-.038-.016-.038h-.705a.02.02 0 0 0-.015.008l-1.026 1.363a.02.02 0 0 1-.03 0l-1.026-1.363a.02.02 0 0 0-.016-.008z"/></svg>
+<output id="link" class="status" aria-live="polite">Connecting</output></div></header>
+<section class="panel" aria-labelledby="status-title"><h2 id="status-title">Device overview</h2><dl class="metrics">
+<div class="metric"><dt><svg class="icon" aria-hidden="true"><use href="#chip"/></svg>Firmware</dt><dd id="firmware">&ndash;</dd></div>
+<div class="metric"><dt><svg class="icon" aria-hidden="true"><use href="#network"/></svg>IP address</dt><dd id="address">&ndash;</dd></div>
+<div class="metric"><dt><svg class="icon" aria-hidden="true"><use href="#clock"/></svg>Uptime</dt><dd id="uptime">&ndash;</dd></div>
+<div class="metric"><dt><svg class="icon" aria-hidden="true"><use href="#print"/></svg>Printer</dt><dd id="printer" class="status">&ndash;</dd></div>
+</dl></section>
+<form id="settings" autocomplete="off">
+<section class="panel" aria-labelledby="wifi-title"><div class="heading"><svg class="icon" aria-hidden="true"><use href="#wifi"/></svg><h2 id="wifi-title">Wi-Fi</h2></div><fieldset disabled aria-labelledby="wifi-title"><div class="grid">
+<label>Network name<input name="wifi_ssid" maxlength="32"></label>
+<label>Wi-Fi password<input name="wifi_pass" type="password" maxlength="64" autocomplete="new-password" placeholder="Unchanged"></label>
+<div class="actions"><button id="scan" type="button"><svg class="icon" aria-hidden="true"><use href="#refresh"/></svg>Scan networks</button><output id="scan-status" aria-live="polite"></output></div>
+<label>Nearby networks<select id="networks" disabled><option value="">Select a network</option></select></label>
+<label class="wide check"><input id="clear-wifi" type="checkbox"> Use an open Wi-Fi network</label>
+</div><h3 class="subheading">Device &amp; setup network</h3><div class="grid">
+<label>Hostname<input name="hostname" maxlength="31" required></label>
+<label>Setup network name<input name="ap_ssid" maxlength="32" required></label>
+<label>Setup password<input name="ap_pass" type="password" maxlength="63" autocomplete="new-password" placeholder="Unchanged"></label>
+<label class="check"><input id="clear-ap" type="checkbox"> Use an open setup network</label>
+</div></fieldset></section>
+<section class="panel" aria-labelledby="printer-title"><div class="heading"><svg class="icon" aria-hidden="true"><use href="#print"/></svg><h2 id="printer-title">Printer</h2></div><fieldset disabled aria-labelledby="printer-title"><div class="grid">
+<label>Address<input name="printer_host" maxlength="63"></label>
+<label>WebSocket port<input name="printer_port" type="number" min="1" max="65535" required></label>
+</div></fieldset></section>
+<section class="panel" aria-labelledby="display-title"><div class="heading"><svg class="icon" aria-hidden="true"><use href="#display"/></svg><h2 id="display-title">Display</h2></div><fieldset disabled aria-labelledby="display-title"><div class="grid">
+<label>Rotation<select name="rotation"><option value="0">0&deg;</option><option value="1">90&deg;</option><option value="2">180&deg;</option><option value="3">270&deg;</option></select></label>
+<label>Page duration (seconds)<input name="page_secs" type="number" min="3" max="60" required></label>
+<label>Result duration (minutes)<input name="result_min" type="number" min="0" max="1440" required></label>
+<label class="wide">Time zone<select id="timezone">
+<option value="Pacific/Honolulu" data-tz="HST10">(UTC-10:00) Pacific/Honolulu</option>
+<option value="America/Anchorage" data-tz="AKST9AKDT,M3.2.0,M11.1.0">(UTC-09:00) America/Anchorage</option>
+<option value="America/Los_Angeles" data-tz="PST8PDT,M3.2.0,M11.1.0">(UTC-08:00) America/Los_Angeles</option>
+<option value="America/Denver" data-tz="MST7MDT,M3.2.0,M11.1.0">(UTC-07:00) America/Denver</option>
+<option value="America/Chicago" data-tz="CST6CDT,M3.2.0,M11.1.0">(UTC-06:00) America/Chicago</option>
+<option value="America/New_York" data-tz="EST5EDT,M3.2.0,M11.1.0">(UTC-05:00) America/New_York</option>
+<option value="America/Halifax" data-tz="AST4ADT,M3.2.0,M11.1.0">(UTC-04:00) America/Halifax</option>
+<option value="America/St_Johns" data-tz="NST3:30NDT,M3.2.0,M11.1.0">(UTC-03:30) America/St_Johns</option>
+<option value="America/Sao_Paulo" data-tz="BRT3">(UTC-03:00) America/Sao_Paulo</option>
+<option value="Atlantic/Azores" data-tz="AZOT1AZOST,M3.5.0/0,M10.5.0/1">(UTC-01:00) Atlantic/Azores</option>
+<option value="Etc/UTC" data-tz="UTC0">(UTC+00:00) UTC</option>
+<option value="Europe/London" data-tz="GMT0BST,M3.5.0/1,M10.5.0">(UTC+00:00) Europe/London</option>
+<option value="Europe/Berlin" data-tz="CET-1CEST,M3.5.0,M10.5.0/3">(UTC+01:00) Europe/Berlin</option>
+<option value="Europe/Budapest" data-tz="CET-1CEST,M3.5.0,M10.5.0/3">(UTC+01:00) Europe/Budapest</option>
+<option value="Europe/Vienna" data-tz="CET-1CEST,M3.5.0,M10.5.0/3">(UTC+01:00) Europe/Vienna</option>
+<option value="Europe/Prague" data-tz="CET-1CEST,M3.5.0,M10.5.0/3">(UTC+01:00) Europe/Prague</option>
+<option value="Europe/Warsaw" data-tz="CET-1CEST,M3.5.0,M10.5.0/3">(UTC+01:00) Europe/Warsaw</option>
+<option value="Europe/Athens" data-tz="EET-2EEST,M3.5.0/3,M10.5.0/4">(UTC+02:00) Europe/Athens</option>
+<option value="Europe/Bucharest" data-tz="EET-2EEST,M3.5.0/3,M10.5.0/4">(UTC+02:00) Europe/Bucharest</option>
+<option value="Africa/Cairo" data-tz="EET-2EEST,M4.5.5/0,M10.5.4/24">(UTC+02:00) Africa/Cairo</option>
+<option value="Europe/Istanbul" data-tz="TRT-3">(UTC+03:00) Europe/Istanbul</option>
+<option value="Europe/Moscow" data-tz="MSK-3">(UTC+03:00) Europe/Moscow</option>
+<option value="Africa/Nairobi" data-tz="EAT-3">(UTC+03:00) Africa/Nairobi</option>
+<option value="Asia/Tehran" data-tz="IRST-3:30">(UTC+03:30) Asia/Tehran</option>
+<option value="Asia/Dubai" data-tz="GST-4">(UTC+04:00) Asia/Dubai</option>
+<option value="Asia/Kabul" data-tz="AFT-4:30">(UTC+04:30) Asia/Kabul</option>
+<option value="Asia/Karachi" data-tz="PKT-5">(UTC+05:00) Asia/Karachi</option>
+<option value="Asia/Kolkata" data-tz="IST-5:30">(UTC+05:30) Asia/Kolkata</option>
+<option value="Asia/Kathmandu" data-tz="NPT-5:45">(UTC+05:45) Asia/Kathmandu</option>
+<option value="Asia/Dhaka" data-tz="BST-6">(UTC+06:00) Asia/Dhaka</option>
+<option value="Asia/Yangon" data-tz="MMT-6:30">(UTC+06:30) Asia/Yangon</option>
+<option value="Asia/Bangkok" data-tz="ICT-7">(UTC+07:00) Asia/Bangkok</option>
+<option value="Asia/Singapore" data-tz="SGT-8">(UTC+08:00) Asia/Singapore</option>
+<option value="Asia/Shanghai" data-tz="CST-8">(UTC+08:00) Asia/Shanghai</option>
+<option value="Australia/Perth" data-tz="AWST-8">(UTC+08:00) Australia/Perth</option>
+<option value="Asia/Seoul" data-tz="KST-9">(UTC+09:00) Asia/Seoul</option>
+<option value="Asia/Tokyo" data-tz="JST-9">(UTC+09:00) Asia/Tokyo</option>
+<option value="Australia/Adelaide" data-tz="ACST-9:30ACDT,M10.1.0,M4.1.0/3">(UTC+09:30) Australia/Adelaide</option>
+<option value="Australia/Sydney" data-tz="AEST-10AEDT,M10.1.0,M4.1.0/3">(UTC+10:00) Australia/Sydney</option>
+<option value="Pacific/Auckland" data-tz="NZST-12NZDT,M9.5.0,M4.1.0/3">(UTC+12:00) Pacific/Auckland</option>
+<option value="Pacific/Fiji" data-tz="FJT-12">(UTC+12:00) Pacific/Fiji</option>
+<option value="Pacific/Chatham" data-tz="CHAST-12:45CHADT,M9.5.0/2:45,M4.1.0/3:45">(UTC+12:45) Pacific/Chatham</option>
+<option value="Pacific/Tongatapu" data-tz="TOT-13">(UTC+13:00) Pacific/Tongatapu</option>
+<option value="custom">Custom POSIX time zone</option>
+</select></label>
+<div id="custom-timezone" class="wide" hidden><label>POSIX time zone<input name="tz" maxlength="47" disabled></label></div>
+</div></fieldset>
+<div class="save-bar"><div class="actions"><button id="save" type="submit" disabled>Save settings</button><a id="reload" class="reload" href="./">Reload settings</a></div><p id="notice" role="status" aria-live="polite"></p></div></section>
+</form>
+<section class="panel system" aria-labelledby="system-title"><div class="heading"><svg class="icon" aria-hidden="true"><use href="#system"/></svg><div><h2 id="system-title">System</h2><p>Factory reset removes all saved settings.</p></div></div><div class="actions"><button id="restart" type="button" class="neutral" disabled>Restart</button><button id="reset" type="button" class="danger" disabled>Factory reset</button></div></section>
+<footer>KNOMI &middot; Local device management</footer>
+</main>
+<script>
+'use strict';
+const find = (id) => document.getElementById(id);
+const form = find('settings');
+const field = (name) => form.elements.namedItem(name);
+const names = ['wifi_ssid','hostname','ap_ssid','printer_host','printer_port','rotation','page_secs','result_min'];
+const timezone = find('timezone');
+const customTimezone = field('tz');
+const numbers = new Set(['printer_port','rotation','page_secs','result_min']);
+const modes = {AP_SETUP:'Setup access point',AP_FALLBACK:'Wi-Fi fallback',STA_CONNECTING:'Connecting to Wi-Fi',STA_CONNECTED:'Wi-Fi connected',STA_RECONNECTING:'Reconnecting to Wi-Fi'};
+let revision;
+function showCustomTimezone() {
+  const custom = timezone.value === 'custom';
+  find('custom-timezone').hidden = !custom;
+  customTimezone.disabled = !custom;
+  customTimezone.required = custom;
+}
+timezone.onchange = showCustomTimezone;
+function notify(message, error = false) {
+  find('notice').textContent = message;
+  find('notice').dataset.error = error;
+}
+async function request(path, body) {
+  const options = {cache:'no-store', signal:AbortSignal.timeout(7500)};
+  if (body !== undefined) Object.assign(options, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const response = await fetch(path, options);
+  const data = await response.json();
+  if (!response.ok) {
+    const error = new Error(data.field ? `${data.error}: ${data.field}` : data.error || 'Request failed');
+    error.status = response.status;
+    throw error;
+  }
+  return {data, status:response.status};
+}
+function enable(yes) {
+  for (const group of form.querySelectorAll('fieldset')) group.disabled = !yes;
+  for (const id of ['save','restart','reset']) find(id).disabled = !yes;
+}
+async function load() {
+  const {data} = await request('/api/config');
+  revision = data.revision;
+  for (const name of names) field(name).value = data[name];
+  customTimezone.value = data.tz;
+  const selected = Array.from(timezone.options).find((option) => option.dataset.tz === data.tz);
+  timezone.value = selected?.value ?? 'custom';
+  showCustomTimezone();
+  for (const prefix of ['wifi','ap']) {
+    field(`${prefix}_pass`).value = '';
+    field(`${prefix}_pass`).disabled = false;
+    field(`${prefix}_pass`).placeholder = data[`${prefix}_pass_set`] ? 'Saved password' : 'No password set';
+    find(`clear-${prefix}`).checked = false;
+  }
+}
+async function status() {
+  const link = find('link');
+  const printer = find('printer');
+  try {
+    const {data} = await request('/api/status');
+    link.textContent = modes[data.wifi.mode] ?? data.wifi.mode;
+    link.dataset.state = data.wifi.mode === 'STA_CONNECTED' ? 'online' : '';
+    find('firmware').textContent = data.fw;
+    find('address').textContent = data.wifi.ip || '-';
+    const minutes = Math.floor(data.uptime / 60);
+    find('uptime').textContent = minutes >= 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m`
+      : minutes ? `${minutes}m ${data.uptime % 60}s` : `${data.uptime}s`;
+    printer.textContent = data.printer.link ? 'Connected' : data.printer.host ? 'Disconnected' : 'Not configured';
+    printer.dataset.state = data.printer.link ? 'online' : '';
+    printer.title = data.printer.host ? `${data.printer.host}:${data.printer.port}` : '';
+  } catch {
+    link.textContent = 'Device unavailable';
+    link.dataset.state = '';
+    printer.textContent = 'Unknown';
+    printer.dataset.state = '';
+    printer.title = '';
+  }
+}
+for (const prefix of ['wifi','ap']) {
+  find(`clear-${prefix}`).onchange = (event) => { field(`${prefix}_pass`).disabled = event.target.checked; };
+}
+form.onsubmit = async (event) => {
+  event.preventDefault();
+  const body = {revision};
+  for (const name of names) body[name] = numbers.has(name) ? Number(field(name).value) : field(name).value;
+  body.tz = timezone.selectedOptions[0].dataset.tz ?? customTimezone.value;
+  for (const prefix of ['wifi','ap']) {
+    const name = `${prefix}_pass`;
+    if (find(`clear-${prefix}`).checked) body[name] = '';
+    else if (field(name).value) body[name] = field(name).value;
+  }
+  enable(false);
+  try {
+    const {data} = await request('/api/config',body);
+    revision = data.revision;
+    for (const prefix of ['wifi','ap']) {
+      const name = `${prefix}_pass`;
+      if (Object.hasOwn(body,name)) field(name).placeholder = body[name] ? 'Saved password' : 'No password set';
+      field(name).value = '';
+      field(name).disabled = false;
+      find(`clear-${prefix}`).checked = false;
+    }
+    notify('Settings saved. Wi-Fi changes may disconnect this page.');
+  } catch (error) {
+    notify(error.status ? error.message : 'Save not confirmed. Reconnect and reload settings before retrying.',true);
+  } finally { enable(true); }
+};
+find('networks').onchange = (event) => { if (event.target.value) field('wifi_ssid').value = event.target.value; };
+find('scan').onclick = async () => {
+  find('scan').disabled = true;
+  find('scan-status').textContent = 'Scanning';
+  try {
+    for (let attempt = 0; attempt < 18; ++attempt) {
+      const {data,status} = await request('/api/scan');
+      if (status === 202) { await new Promise((resolve) => setTimeout(resolve,700)); continue; }
+      const select = find('networks');
+      select.replaceChildren(new Option('Select a network',''));
+      for (const network of data) select.add(new Option(`${network.ssid} (${network.rssi} dBm${network.secure ? ', secured' : ''})`,network.ssid));
+      select.disabled = !data.length;
+      find('scan-status').textContent = data.length ? `${data.length} found` : 'No networks found';
+      return;
+    }
+    find('scan-status').textContent = 'Scan timed out';
+  } catch { find('scan-status').textContent = 'Scan unavailable'; }
+  finally { find('scan').disabled = false; }
+};
+async function systemAction(reset) {
+  if (!confirm(reset ? 'Erase the saved settings and restart KNOMI?' : 'Restart KNOMI?')) return;
+  enable(false);
+  try {
+    await request(reset ? '/api/factory-reset' : '/api/restart', reset ? {revision,confirm:true} : {});
+    notify(reset ? 'Settings reset. Reconnect to the setup network.' : 'Restarting KNOMI.');
+  } catch (error) { notify(error.message,true); enable(true); }
+}
+find('restart').onclick = () => systemAction(false);
+find('reset').onclick = () => systemAction(true);
+load().then(() => enable(true)).catch(() => notify('Could not load settings.',true));
+status();
+setInterval(status,5000);
+</script>
+</html>

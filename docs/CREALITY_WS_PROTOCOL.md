@@ -148,17 +148,18 @@ Parse every numeric field with a tolerant coercion: number → value; numeric st
 
 Never decide on capability from the placeholder dump.
 
+**Filament sensor:** `materialDetector1` is **1 when the sensor has no filament** and 0 with filament loaded (1.3.5.19: idle without filament, retract and remove, simulated runout, reload). KNOMI shows a yellow runout badge on the Paused, Printing-progress and Last Print screens while it is 1 and `connect == 1`. The badge is limited to K1-family models (`model` starting with `K1`); K2 models with CFS are unverified.
+
 Fields that are **not usable** on the K1 Max:
 
 - `enableSelfTest` stays 0 even when a self-test runs.
 - `materialStatus` is 1 while idle and printing normally on 1.3.3.x. On 1.3.5.19 it is 0 while idle (live) and 0 in the placeholder dump.
 - `materialDetect` (1), `cfsConnect` (0), and `feedState` (14) did not change during a 1.3.5.19 filament unload/load session.
-- `materialDetector1` toggled 1/0 during manual filament unload/load. However, it ended at 0 with filament loaded, so it is not a reliable filament sensor (1.3.5.19 live).
 - `dProgress` stays 0.
 - `connectionCount` is 0 in the dump that is sent *to* the new client and only increments afterwards.
 - `autohome` (`"X:0 Y:0 Z:0"` → `"X:1 Y:1 Z:1"`, per-axis homed flags) and `curPosition` (`"X:145.46 Y:142.65 Z:6.00"`, sent very often while moving) are strings and are not needed. `deviceState` already covers homing.
 
-ArduinoJson **filter** whitelist: the fields in the table plus `ModeCode`, `printTimeLeft`, and `connectionCount`.
+ArduinoJson **filter** whitelist: the fields in the table plus `ModeCode`, `printTimeLeft`, `connectionCount`, and `materialDetector1`.
 The filter must use `linuxOtaInfo: {version: true}` only, never the whole object.
 
 ## 4. Frame handling on the ESP32
@@ -357,7 +358,7 @@ A change of `job_id` (with a non-empty file) clears `latch` and re-arms the heat
 |---|---|---|
 | 1 | WS not connected, or no frame for 15 s | `OFFLINE` |
 | 1a | `connect == 0` (1.3.5.x placeholder dump; printer backend not ready) | `NOT_READY` ("Printer starting…"). No values are displayed. |
-| 2 | Valid printer data with `errcode != 0`, regardless of raw job state or local acknowledgement | `ERROR`; always report it, including while PAUSED/PRINTING/self-testing |
+| 2 | Valid printer data with `errcode != 0`, regardless of raw job state | `ERROR`; always report it, including while PAUSED/PRINTING/self-testing |
 | 3 | `state==1` and `withSelfTest` in 1..99 | `SELF_TESTING` ("Step N · label"; append selected nozzle/bed heating sub-label while pending) |
 | 4 | `state==1` and `layer==0` and progress == 0 | `PROCESSING` ("Nozzle heating" / "Bed heating" / "Preparing") |
 | 5 | `state==1` | `PRINTING` (append selected heater while pending) |
@@ -376,8 +377,8 @@ A change of `job_id` (with a non-empty file) clears `latch` and re-arms the heat
 Additional rules:
 
 - "Busy" means PROCESSING, SELF_TESTING, PRINTING, or PAUSED.
-- **Nonzero errors always win** once data is ready. Do not replace ERROR with a paused/printing job page or suppress it after a local acknowledgement; a badge alone does not meet the owner's requirement. OFFLINE and invalid `connect:0` data still take precedence over stale/error values.
-- **Printer error versus local acknowledgement:** the owner expects naturally occurring errors to require printer-side interaction. Captures prove clearing during the November 9 stop flow and November 10 manual recovery/resume, not a universal clearing rule. A KNOMI acknowledgement may mark the error seen locally but sends no command, does not clear `err`, and must not dismiss the active logical ERROR. Automatic clearing, power-cycle persistence and other faults remain unverified.
+- **Nonzero errors always win** once data is ready. Do not replace ERROR with a paused/printing job page; a badge alone does not meet the owner's requirement. OFFLINE and invalid `connect:0` data still take precedence over stale/error values.
+- **Printer-side clearing only:** KNOMI has no local acknowledgement and sends no fault-clearing command. The owner expects naturally occurring errors to require printer-side interaction. Captures prove clearing during the November 9 stop flow and November 10 manual recovery/resume, not a universal clearing rule. Automatic clearing, power-cycle persistence and other faults remain unverified.
 - **Heater labels:** keep self-test/calibration/resume as the primary operation and append the selected heater, e.g. `SELF_TESTING(step 3; Nozzle heating)` or `PROCESSING(Bed leveling; Bed heating)`. Calibration does not become an ordinary print merely because the old filename and progress 100 remain. The Python prototype models these labels, not the heated GIF timing.
 - **IDLE detail:** if any target > 0, show the temperature page (do not show the GIF). Label "Nozzle heating" or "Bed heating" only while that first-reach phase is pending; after both reach target show temperatures without falsely restarting heating on jitter. If a file is set with progress 100 (or `state` was 4), show "Last: <file> ✓/✕" on the idle temperature page.
 - **On connect:** the first *valid* data (the dump with `connect:1`, or the `{"connect":1}` delta on 1.3.5.x) has no live history (`prev` = OFFLINE/NOT_READY, both not busy).
@@ -492,7 +493,7 @@ Phase 0.4 fixture review was extended to **14 K1 Max FW 1.3.5.19 captures** on 2
 - [ ] **K2 family and K1/K1C captures.** **Impact:** cross-model state, self-test and chamber-field compatibility is unverified; current fixture evidence is K1 Max only.
 - [x] A nonzero `err` payload is captured: November 9 #1115 records `errcode:101`, `key:104` while paused, with an operator-reported foreign-object condition. #1160 clears it during stopping; see §5.2b.
 - [x] A pre-existing nonzero error is reported to a new connection and clears without stopping: November 10 #1 code 101/key 104, #25 clears, #26 resumes after owner-reported manual recovery. Always surface ERROR even if paused/printing.
-- [ ] Other errors, spontaneous clearing, exact printer-acknowledgement effects and power-cycle persistence. KNOMI local acknowledgement never clears/suppresses the logical fault.
+- [ ] Other errors, spontaneous clearing, exact printer-side acknowledgement effects and power-cycle persistence.
 - [x] Self-test step names supplied/revised by the owner; the current labels are maintained in §5.3 rather than duplicated here.
 - [x] Completion-to-raw-idle interval measured in the new capture: **733,479 ms**, alongside the earlier roughly 63 s case. Owner pressed completion OK soon after finishing, not at the late state:0 transition.
 - [ ] Exact completion-screen OK effects, causes/variability of the `state:2 -> 0` delay, elapsed-time reset timing, and more stop/phase scenarios across firmware/models. There is no exact OK marker; expected files assert frame-indexed states only, not timing or causality.

@@ -30,7 +30,7 @@ def main(src, dst, name):
     d = pathlib.Path(src).read_bytes()
     w, h, frames, ms = gif_info(d)
     U = name.upper()
-    rows = "\n".join("    " + "".join(f"0x{b:02x}, " for b in d[k:k + 13])
+    rows = "\n".join("    " + " ".join(f"0x{b:02x}," for b in d[k:k + 13])
                      for k in range(0, len(d), 13))
     c = f'''#ifdef __has_include
     #if __has_include("lvgl.h")

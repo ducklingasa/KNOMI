@@ -15,10 +15,15 @@ Expected files describe pre-debounce logical states, not physical screen timing.
 Do not regenerate accepted baselines merely to hide a failure; review the trace.
 
 Asset checks: python tools/check_assets.py --compile
-Original UI rendering: tools/screen_reference/README.md
-Firmware build: README.md (ESP-IDF 5.5.5, not PlatformIO).
+Firmware screen preview: tools/screen_reference/README.md
+Firmware build: README.md (ESP-IDF 5.5.6, not PlatformIO).
+Hardware soak evidence (not a replay fixture): test/evidence/README.md.
 
-Native C++ tests now include the Phase 2 hardware-rotation register mapping.
+The eight native CTest targets cover rotation, settings validation/codec,
+settings-store failure/recovery, Wi-Fi timing, captive DNS, portal configuration,
+Creality model replay, and WebSocket stream parsing. Configure the root IDF project first
+to resolve the pinned ArduinoJson 7.4.3 headers. The codec target has 624 checks;
+the store target uses a mock backend, not real NVS.
 With CMake/Ninja and the existing portable Zig host compiler available:
 
 	cmake -S test -B build/native -G Ninja -DCMAKE_CXX_COMPILER=<zig.exe> -DCMAKE_CXX_COMPILER_ARG1=c++
@@ -29,11 +34,13 @@ For another native C++ compiler, use a separate build directory and omit the
 Zig-specific compiler argument. Fresh terminals may need absolute tool paths.
 The test covers four mappings, preserved default/BGR bits and all invalid
 8-bit indices; it does not prove physical panel orientation or SPI completion.
+Settings tests cover field/type/range boundaries, malformed/versioned records,
+embedded NUL/trailing garbage, preserved secrets, stale revisions, failed saves/
+resets and simulated reload. On-device NVS reboot/power-loss/queue testing remains.
+Wi-Fi tests cover startup/loss fallback, retry and uninterrupted recovery deadlines.
+DNS tests cover the IPv4 reply and bounded query handling. Actual radio mode
+transitions, DHCP and DNS interface isolation still need hardware verification.
 
-Phase 2 shared-source splash preview:
-
-	cmake --build tools/screen_reference/build/zig --target splash_preview
-	python tools/screen_reference/render.py --splash
-
-The preview validates three label bounds and the round mask, not the physical
-1.5-second boot transition. Production C++ model/parser tests remain Phase 4.
+The current firmware gallery includes the shared-source splash preview. See
+tools/screen_reference/README.md for build and export instructions. The host
+renderer does not validate the physical boot transition.

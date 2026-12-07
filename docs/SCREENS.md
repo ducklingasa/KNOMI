@@ -14,7 +14,7 @@ Owner decisions:
 - Use green for decorative/theme/progress accents. **Keep the original heater-fill graphics red.** Do not add temperature-threshold or cooldown-warning behavior; it was not selected.
 - Keep the existing read-only protocol/state rules. A visual reference does not restore Moonraker controls, touch, sensors, v2 features or old state derivation.
 
-Legacy source paths below are now **members of the preserved archive**, not live application files. The [docs/screens/original/legacy-source.json](screens/original/legacy-source.json) indexes their hashes, and [docs/screens/original/legacy-source.zip](screens/original/legacy-source.zip) contains the original files. Generated headers identify SquareLine Studio 1.3.1 / LVGL 8.3.6; the target is LVGL 8.4.0 with the Phase 0.5 4-bpp fonts. Captures used the already-regenerated fonts, so this is not a claim of bit-identical original firmware rendering.
+Legacy source paths below describe historical files, not live application sources. Generated headers identified SquareLine Studio 1.3.1 / LVGL 8.3.6; the current preview uses LVGL 8.4.0 and regenerated 4-bpp fonts. The old archive and captures are no longer shipped in the current tree.
 
 ## 2. Visual and Color Contract
 
@@ -50,7 +50,7 @@ Original assets, **not full-screen screenshots**:
 
 | Nozzle Gray | Nozzle Red | Bed Gray | Bed Red |
 |---|---|---|---|
-| ![Nozzle gray asset](screens/png/nozzle_gray.png) | ![Nozzle red asset](screens/png/nozzle_red.png) | ![Bed gray asset](screens/png/bed_gray.png) | ![Bed red asset](screens/png/bed_red.png) |
+| ![Nozzle gray asset](../src/ui/assets/images/nozzle_gray.png) | ![Nozzle red asset](../src/ui/assets/images/nozzle_red.png) | ![Bed gray asset](../src/ui/assets/images/bed_gray.png) | ![Bed red asset](../src/ui/assets/images/bed_red.png) |
 
 The runtime sets the selected indicator to integer `actual * 100 / target` with animation, only when target is nonzero and the corresponding screen is active. The generated screens do not explicitly set slider range/orientation; the new native LVGL captures confirm automatic **bottom-to-top** fill and clamping above 100 for these dimensions. The nozzle capture includes a horizontal strip below the icon; preserve that observation rather than silently changing the reference. The hand-written implementation must clamp the displayed ratio to 0..100, avoid division by zero, and distinguish unknown values from zero. It need not use the slider widget if an image mask reproduces the same appearance.
 
@@ -91,17 +91,17 @@ Source: archived Temp constructor.
 | Original Source | Measured Reference | Target / Deliberate Differences |
 |---|---|---|
 | MainGif (archived constructor) | Black, non-scrolling root; runtime centers the main GIF | S5 idle and processing/self-test/completed GIF presentations. Keep centered composition and approved green GIFs/Creality logo; remove old touch events and share one GIF object |
-| Welcome (archived constructor) | White root; blue `#4082F4` connection text, bottom-middle y=-40; runtime puts welcome GIF at center y=-36 | S1 setup: recognizable centered Wi-Fi animation with compact SSID/URL text and alternate QR page. Use planned black/green theme; do not copy old paragraph wrapping or real credentials |
-| WIFIConnecting (archived constructor) | 240 x 240 edge spinner, 16 px indicator, 1000 ms period / 45-degree arc; centered BTT logo | S2/S4b connecting: preserve ring scale/motion, use green for normal connection activity and semantic warning color when required. Replace BTT branding with relevant connection information; do not keep that logo asset |
-| WIFIDisconnect (archived constructor) | White root; centered disconnect image y=-17; blue explanatory text bottom-middle y=-30 | S3 lost: keep icon-over-status composition; adapt to black background, concise status and automatic retry information. Do not retain the old instruction to restart as recovery logic |
+| Welcome (archived constructor) | White root; blue `#4082F4` connection text, bottom-middle y=-40; runtime puts welcome GIF at center y=-36 | S1 setup: retain the original white and blue palette, with compact Wi-Fi details and an alternate black-on-white QR code |
+| WIFIConnecting (archived constructor) | 240 x 240 edge spinner, 16 px indicator, 1000 ms period / 45-degree arc; centered BTT logo | S2 Wi-Fi connecting: blue spinner and network name on white. S4b printer retry retains the dark printer theme and warning color |
+| WIFIDisconnect (archived constructor) | White root; centered disconnect image y=-17; blue explanatory text bottom-middle y=-30 | S3 lost: blue Wi-Fi icon and concise automatic retry status on white. Do not retain the old instruction to restart as recovery logic |
 | QRCode (archived constructor) | Black root; bottom-middle caption x=-3/y=-30, original 16 px font | Runtime adds centered 130 x 130 QR with white modules on black. Reuse geometry for Wi-Fi join/device-URL pages, not the old BTT manual URL; verify quiet zone and phone scanning before choosing final polarity/size |
 | Info (archived constructor) | Four framed rows centered at y=-58/-19/20/59; endcaps x=-91/+91; yellow key/white value hierarchy; value areas 110 x 20 with circular scrolling | S12 Info: preserve compact rows/alignment, paginate extra device/printer fields instead of shrinking everything into four rows. Use 14/18 px target fonts in place of unsupported legacy 16 px; native-drawn frames may replace bitmap caps after comparison |
 | Popup (archived constructor) | 175 x 130 frame, center y=-15; 135 x 90 content area, parent-centered y=-5; 14 px text | Read-only notification reference. Replace textarea with a wrapped label, drop touch OK button, and use GPIO0 only where a local action is allowed. Long error code/model content needs a separately checked S11 layout; do not blindly constrain it to the old popup |
-| Dialog (archived constructor) | Black canvas; 24 px prompt top-middle y=74; touch confirm/cancel controls below | Typography/spacing reference only for permitted local setup/reset prompts. Do not carry over Start Printing, printer commands or on-screen touch controls. Local error acknowledgement never suppresses a nonzero ERROR |
+| Dialog (archived constructor) | Black canvas; 24 px prompt top-middle y=74; touch confirm/cancel controls below | Typography/spacing reference only for permitted local setup/reset prompts. Do not carry over Start Printing, printer commands or on-screen touch controls |
 
 Archived runtime sources include the UI-task setup, Wi-Fi screen selector and theme overlay. Their appearance can inform the new implementation, but their duplicate GIFs and Moonraker/touch-specific wiring must not be copied.
 
-Welcome/disconnect black-background adaptations are intentional differences from their original white/blue screens. Original 16/20/32 px fonts are not silently restored; the selected 14/18/24/48 px family remains the target and any affected text box requires a render check.
+The LCD returns to the dark theme for printer configuration and telemetry. Original 16/20/32 px fonts are not silently restored; the selected 14/18/24/48 px family remains the target and any affected text box requires a render check.
 
 ### Screen Disposition
 
@@ -136,29 +136,15 @@ Keep small icons under the target `ui/assets/icons/` and large heater art under 
 
 Pre-cleanup requirements are steps 1-4. Target comparison/acceptance follows in Phase 5 (step 5); the new UI is not a prerequisite for starting cleanup.
 
-1. Retain the source-derived measurements and screen-to-target mapping in this guide. Keep the exported reference PNG/GIF assets under `docs/screens/`.
+1. Retain the source-derived measurements and screen-to-target mapping in this guide. Keep current firmware previews under `docs/screens/ui`.
 2. Carry forward the six mandatory nozzle/bed assets in section 7 before deleting `src/ui/images/`; never run a blanket red-to-green conversion on those heater graphics. The remaining assets are references, with retain/redraw decisions verified before deletion.
-3. Before deleting the source, render the selected legacy screens through LVGL off-screen or a simulator with injected values, or obtain device photos. The current [tools/render_ui_screens.py](../tools/render_ui_screens.py) exports individual assets only; it is **not** a screen renderer. Mark source-only references, simulated captures and device photos distinctly.
+3. Legacy screens were rendered through LVGL before their sources were removed. For the current firmware, use the [native preview workflow](../tools/screen_reference/README.md). Distinguish simulated captures from device photos.
 4. Save representative **original** references: heater 0/25/50/100 percent, zero target and overshoot; print 0/57/100 percent; temperature panels; network/QR/info/notification screens. Record unsupported original cases rather than fabricating legacy behavior. In Phase 5 capture the corresponding target cases plus the new unknown-value handling, paused styling, timing, chamber and error content. Do not expose real Wi-Fi credentials in reference images.
 5. **Phase 5:** compare original/target geometry, text bounds, ring widths, native heater red, green decorative accents, typography and round-display clipping. Native LVGL rendering is authoritative for layout/defaults; the physical S3 display remains authoritative for orientation/color/legibility. New content is an adaptation, not a purported original screenshot.
 6. Preserve appearance, not defects: discard controls, touch navigation, accelerometer content, stray style assignments and invalid-zero assumptions. Do not restore the old cross-task LVGL calls, duplicate GIF objects or full-frame PSRAM draw buffer.
 
-The preservation gate was satisfied before Phase 1 removed the generated runtime: 75 original files were frozen/hash-verified, archive-backed captures matched live-source output, and required art/fonts were relocated. Unreviewed visual candidates remain unlinked under `src/ui/assets/reference` rather than being discarded. Raw printer captures/expected baselines were not changed. Physical target-screen acceptance remains Phase 5/HIL work.
+The preservation gate was satisfied before Phase 1 removed the generated runtime: 75 original files were frozen and hash-verified, and all 28 archive-backed captures matched the live-source output. The retained artwork and fonts are under `src/ui/assets`. Raw printer captures and expected baselines were not changed.
 
-## 9. Native Reference Captures
+## 9. Current Firmware Gallery
 
-Generated from the preserved legacy source with the isolated [tools/screen_reference/README.md](../tools/screen_reference/README.md) harness. It invokes all 12 original constructors, supplies inert event stubs and synthetic values, and uses the legacy dark theme. The sensor-free progress variant applies the actual runtime centering/removal steps. After cleanup the renderer extracts the verified source archive; all 28 archived-source PNGs matched the pre-cleanup live-source captures.
-
-![Native source-reference contact sheet](screens/original/contact-sheet.png)
-
-The [docs/screens/original/manifest.json](screens/original/manifest.json) records source/executable/PNG hashes, tool versions, values and simulated times. **28 captures** pass nonblank/dimension, increasing-red-fill and GIF/spinner motion checks. Both unmasked RGB and circular-alpha PNGs are saved. The original welcome/disconnect paragraphs show round-edge clipping; their future layout must fix that defect, not reproduce it for fidelity's sake.
-
-These are LVGL **8.4.0** host renders using the current source and the already-regenerated fonts, not a claim of bit-identical LVGL 8.3.6 stock-firmware screenshots. Original red decoration, BTT branding, touch-control artwork and old message text remain in this historical gallery only. They are not approved additions to the new read-only UI. Green adaptation/new timing and chamber content remain Phase 5 work.
-
-## 10. Phase 2 Target Splash
-
-The first hand-written target screen is [src/ui/splash.c](../src/ui/splash.c), shared directly between firmware and the native preview. It uses 48 px green KNOMI, 18 px white edition and 14 px gray development-version text on black. The 48 px font now includes printable ASCII so the brand name is not missing glyphs; archived original captures keep their frozen fonts.
-
-![Phase 2 shared-source splash preview](screens/phase2/splash.png)
-
-The [docs/screens/phase2/manifest.json](screens/phase2/manifest.json) records current source/font hashes and tooling. Label bounds, round-mask fit and green-title pixels pass, and the preview was visually inspected. Firmware shows S0 for 1,500 monotonic ms before returning to RGB/uptime diagnostics. Physical rendering/boot timing for the new image remains pending, as do alternate hardware orientations and later network/job screens. See the renderer README for the separate `--splash` command; the original 28-image gallery is not regenerated by it.
+The [current gallery](screens/ui) renders the firmware's LVGL screen constructors with synthetic data, including the shared-source [splash](screens/ui/splash.png). See the [preview build instructions](../tools/screen_reference/README.md) to regenerate it. These renders do not replace physical display checks for orientation, color, or legibility.
